@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { DateCell } from "@/components/date-cell";
 import { PickerCell, type PickerOption } from "@/components/picker-cell";
 import { airportWords, airports, localDay } from "@/lib/api";
 
@@ -25,7 +26,6 @@ export function SearchForm({ initial, compact = false }: { initial?: { from?: st
     router.push(`/flights?from=${from}&to=${to}&date=${date}&adults=${adults}&cabin=${cabin}`);
   }
 
-  const day = new Date(`${date}T00:00:00`);
   return (
     <form onSubmit={submit} className={`relative rounded-2xl border border-line bg-line ${compact ? "z-20 shadow-[0_10px_30px_-22px_rgba(11,22,48,.4)]" : "shadow-[0_30px_60px_-28px_rgba(11,22,48,.45)]"}`}>
       {/* The form can't clip its corners (the lists open past its edge), so the corner tiles are rounded instead. */}
@@ -37,22 +37,7 @@ export function SearchForm({ initial, compact = false }: { initial?: { from?: st
           </button>
         </div>
         <PickerCell label="To" value={to} hint={`${to} airport`} options={cities} onChange={setTo} searchable compact={compact} className="col-span-2 sm:col-span-1 sm:rounded-tr-[15px] sm:pl-3 lg:rounded-tr-none" />
-        <div className={`relative bg-white transition hover:bg-soft focus-within:z-[1] focus-within:shadow-[inset_0_0_0_2px_var(--color-brand)] ${compact ? "px-4 py-2.5" : "px-5 py-4"}`}>
-          <p className="text-xs font-semibold text-muted">Departure</p>
-          <p className={`truncate font-display font-extrabold tracking-tight text-ink ${compact ? "text-base" : "mt-0.5 text-[22px] leading-7"}`}>{day.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
-          {compact ? null : <p className="truncate text-xs text-muted">{day.toLocaleDateString("en-IN", { weekday: "long" })}</p>}
-          {/* The native date input sits invisibly on top, so its picker and keyboard entry keep working. */}
-          <input
-            type="date"
-            aria-label="Departure date"
-            value={date}
-            min={localDay(0)}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-            onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* older browsers open their own picker */ } }}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            required
-          />
-        </div>
+        <DateCell label="Departure" value={date} min={localDay(0)} onChange={setDate} compact={compact} />
         <PickerCell label="Travellers" value={String(adults)} hint="12 years and above" options={travellers} onChange={(v) => setAdults(Number(v))} compact={compact} />
         <PickerCell label="Class" value={cabin} hint="Cabin class" options={cabins} onChange={setCabin} compact={compact} className="col-span-2 sm:col-span-1 sm:rounded-bl-[15px] lg:rounded-bl-none" />
         <div className={`col-span-2 grid rounded-b-[15px] bg-white sm:col-span-1 sm:rounded-bl-none lg:rounded-tr-[15px] ${compact ? "p-2" : "p-3"}`}>

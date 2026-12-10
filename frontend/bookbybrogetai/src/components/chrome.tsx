@@ -60,7 +60,7 @@ export function Header() {
     >
       <Icon name={icon} size={17} />
       {label}
-      {soon ? <span className="rounded-full bg-sun/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sun">Soon</span> : null}
+      {soon ? <span className="hidden rounded-full bg-sun/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sun lg:inline">Soon</span> : null}
       {active(href) ? <span aria-hidden className="absolute -bottom-[15px] left-3 right-3 h-[3px] rounded-full bg-brand" /> : null}
     </Link>
   ));

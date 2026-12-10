@@ -60,7 +60,7 @@ export default function Home() {
         <h2 className="text-3xl font-extrabold md:text-4xl">Book more than flights</h2>
         <div className="mt-8 grid gap-4 md:h-[440px] md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
           <PhotoLink href="/flights?from=DEL&to=BOM&adults=1&cabin=0" photo={cloudsPhoto} title="Flights" copy="Fares from every major airline, in India and abroad." action="Search flights" large />
-          <PhotoLink href="/hotels" photo={hotelPhoto} title="Hotels" copy="Stays across India with the same profile." action="Coming soon" />
+          <PhotoLink href="/hotels" photo={hotelPhoto} title="Hotels" copy="Stays across India with the same profile." action="See the preview" />
           <PhotoLink href="/bus" photo={busPhoto} title="Bus" copy="Intercity buses with live seat maps." action="Coming soon" />
         </div>
       </section>

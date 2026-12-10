@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { HotelSearchForm } from "@/components/hotel-search-form";
 import { SearchForm } from "@/components/search-form";
 
 type Product = "flights" | "hotels" | "bus";
@@ -11,12 +12,11 @@ const tabs: { id: Product; label: string; soon?: boolean; icon: React.ReactNode 
   { id: "bus", label: "Bus", soon: true, icon: <path d="M6 17h12M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M5 11h14M7 20v-3M17 20v-3M8 14h.01M16 14h.01" /> },
 ];
 
-const soonCopy: Record<Exclude<Product, "flights">, { title: string; copy: string }> = {
-  hotels: { title: "Hotels are coming soon", copy: "Book stays across India with the same profile you use for flights. We're adding hotel partners now." },
+const soonCopy = {
   bus: { title: "Bus tickets are coming soon", copy: "Intercity buses with live seat maps are on the way. Your traveller profile will work here too." },
 };
 
-/** Product switcher on the home hero: Flights live, Hotels and Bus coming soon. */
+/** Product switcher on the home hero: Flights live, Hotels as a preview, Bus coming soon. */
 export function HomeSearch() {
   const [tab, setTab] = useState<Product>("flights");
   return (
@@ -43,6 +43,10 @@ export function HomeSearch() {
       {tab === "flights" ? (
         <div className="[&>form]:rounded-tl-none">
           <SearchForm />
+        </div>
+      ) : tab === "hotels" ? (
+        <div className="[&>form]:rounded-tl-none">
+          <HotelSearchForm />
         </div>
       ) : (
         <div className="rounded-2xl rounded-tl-none bg-white px-6 py-10 text-center shadow-[0_14px_34px_-22px_rgba(11,22,48,.35)] sm:py-12">
