@@ -285,7 +285,7 @@ function presentFlight(flight: Record<string, unknown>) {
     toCity: String(last.destination_City ?? ''),
     depart: timeOf(String(first.departure_DateTime ?? '')),
     arrive: timeOf(String(last.arrival_DateTime ?? '')),
-    duration: String(first.duration ?? ''),
+    duration: totalDuration(segments),
     stops: Math.max(0, segments.length - 1),
     isLcc: Boolean(flight.isLCC),
     refundable: Boolean(cheapest.refundable),
@@ -340,6 +340,25 @@ function pickCheapestFare(fares: Record<string, unknown>[]) {
     }
   }
   return best;
+}
+
+/** Whole journey as HH:MM: flying time of every segment plus the layovers between them. */
+function totalDuration(segments: Record<string, unknown>[]) {
+  const fallback = String(segments[0]?.duration ?? '');
+  if (segments.length < 2) return fallback;
+  let minutes = 0;
+  for (const [i, segment] of segments.entries()) {
+    const hm = /^(\d{1,3})h?:(\d{1,2})m?$/i.exec(String(segment.duration ?? '').trim());
+    // BOS sends "01:40" for most airlines and "1H:40M" for some.
+    if (!hm) return fallback;
+    minutes += Number(hm[1]) * 60 + Number(hm[2]);
+    if (i === 0) continue;
+    // Both times are local to the same connecting airport, so time zones cancel out.
+    const layover = (Date.parse(String(segment.departure_DateTime)) - Date.parse(String(segments[i - 1].arrival_DateTime))) / 60_000;
+    if (!Number.isFinite(layover) || layover < 0) return fallback;
+    minutes += layover;
+  }
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 function timeOf(value: string) {

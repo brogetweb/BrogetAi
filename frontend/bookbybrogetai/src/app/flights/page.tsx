@@ -37,7 +37,7 @@ function Results() {
 
   const shown = useMemo(() => {
     const mins = (d: string) => {
-      const hm = /^(\d{1,2}):(\d{2})$/.exec(d.trim());
+      const hm = /^(\d{1,3})h?:(\d{1,2})m?$/i.exec(d.trim());
       if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
       return Number(/(\d+)h/.exec(d)?.[1] ?? 0) * 60 + Number(/(\d+)m/.exec(d)?.[1] ?? 0);
     };
@@ -45,6 +45,7 @@ function Results() {
     return [...rows].sort((a, b) => (sort === "cheap" ? a.price - b.price : sort === "early" ? a.depart.localeCompare(b.depart) : mins(a.duration) - mins(b.duration)));
   }, [flights, sort, nonstop, query]);
 
+  const minPrice = flights?.length ? Math.min(...flights.map((f) => f.price)) : 0;
   const dateLabel = new Date(search.travelDate).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -83,7 +84,7 @@ function Results() {
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} lowest={f.price === minPrice} onBook={() => book(f, search)} />)}
           </FlightList>
         ) : null}
       </div>

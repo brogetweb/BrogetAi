@@ -4,56 +4,76 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { FlightCard, FlightFilter, FlightList, FlightListHead, matchesQuery, useBookFlight } from "@/components/flight-card";
 import { Icon } from "@/components/icons";
-import { cityOf, localDay, type Flight, type SearchInput } from "@/lib/api";
+import { cityOf, localDay, type SearchInput } from "@/lib/api";
 import { useFlightSearch } from "@/lib/use-flight-search";
 
 const FIRST = 8;
-const byDeparture = (list: Flight[]) => [...list].sort((a, b) => a.depart.localeCompare(b.depart));
+const DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /** Live list of bookable flights on the home page, straight from the same search API. */
 export function HomeFlights() {
   const book = useBookFlight();
-  const [search] = useState<SearchInput>(() => ({ origin: "DEL", destination: "BOM", travelDate: localDay(1), adults: 1, cabin: "0" }));
-  const result = useFlightSearch(search);
-  const { error, refreshing } = result;
-  const flights = useMemo(() => (result.flights ? byDeparture(result.flights) : null), [result.flights]);
+  const [search, setSearch] = useState<SearchInput>(() => ({ origin: "DEL", destination: "BOM", travelDate: localDay(1), adults: 1, cabin: "0" }));
+  const { flights, error, refreshing } = useFlightSearch(search);
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
 
-  const matched = useMemo(() => (flights ?? []).filter((f) => matchesQuery(f, query)), [flights, query]);
+  const sorted = useMemo(() => [...(flights ?? [])].sort((a, b) => a.price - b.price), [flights]);
+  const matched = useMemo(() => sorted.filter((f) => matchesQuery(f, query)), [sorted, query]);
   const shown = all || query ? matched : matched.slice(0, FIRST);
-  const dateLabel = new Date(search.travelDate).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
   const more = `/flights?from=${search.origin}&to=${search.destination}&date=${search.travelDate}&adults=1&cabin=0`;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-16">
+    <section className="mx-auto max-w-6xl px-4 pt-16 md:pt-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold tracking-[.18em] text-brand">FLIGHTS AVAILABLE</p>
-          <h2 className="mt-1 text-3xl font-extrabold">{cityOf(search.origin)} to {cityOf(search.destination)}</h2>
-          <p className="mt-1 text-sm text-muted">{dateLabel} · {flights ? `${flights.length} flights` : "loading live fares…"}{refreshing ? " · updating" : ""} · Need another route or date? Use the search above.</p>
+          <h2 className="text-3xl font-extrabold md:text-4xl">{cityOf(search.origin)} to {cityOf(search.destination)}</h2>
+          <p className="mt-1.5 text-sm text-muted" aria-live="polite">
+            {flights ? `${flights.length} flights, cheapest first` : "Checking live fares with the airlines. This can take a few seconds."}
+            {refreshing ? ". Updating fares" : ""}
+          </p>
         </div>
         <FlightFilter value={query} onChange={setQuery} />
       </div>
 
-      {error ? <p className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
-      <div className="mt-6 space-y-3">
-        {flights === null ? <FlightList>{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[66px] animate-pulse rounded-xl border border-line bg-soft/60" />)}</FlightList> : null}
+      <div role="group" aria-label="Travel date" className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1">
+        {DAYS.map((n) => {
+          const iso = localDay(n);
+          const d = new Date(`${iso}T00:00:00`);
+          const on = iso === search.travelDate;
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={on}
+              onClick={() => { setAll(false); setSearch((s) => ({ ...s, travelDate: iso })); }}
+              className={`min-w-[96px] flex-1 rounded-xl border px-3 py-2.5 text-left transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-brand/50"}`}
+            >
+              <span className={`block text-xs font-semibold ${on ? "text-white/75" : "text-muted"}`}>{n === 1 ? "Tomorrow" : d.toLocaleDateString("en-IN", { weekday: "long" })}</span>
+              <span className="block font-display font-extrabold">{d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {error ? <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
+      <div className="mt-6">
+        {flights === null ? <FlightList>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[74px] animate-pulse rounded-xl border border-line bg-white" />)}</FlightList> : null}
         {flights && matched.length === 0 && !error ? (
-          <p className="rounded-2xl border border-line bg-white p-8 text-center text-muted">{query ? `No flights match "${query}".` : "No flights found for this date. Try the search above."}</p>
+          <p className="rounded-2xl border border-line bg-white p-8 text-center text-muted">{query ? `No flights match "${query}".` : "No flights found for this date. Try another day."}</p>
         ) : null}
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} lowest={f.price === sorted[0].price} onBook={() => book(f, search)} />)}
           </FlightList>
         ) : null}
       </div>
 
       {flights && !query && matched.length > FIRST ? (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={() => setAll(!all)} className="btn-ghost px-5">{all ? "Show fewer" : `Show all ${matched.length} flights`}</button>
-          <Link href={more} className="btn-ghost px-5">Sort & filter <Icon name="arrow" size={16} /></Link>
+          <Link href={more} className="btn-ghost px-5">Sort and filter <Icon name="arrow" size={16} /></Link>
         </div>
       ) : null}
     </section>

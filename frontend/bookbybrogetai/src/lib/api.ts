@@ -25,6 +25,8 @@ export type Flight = {
   baseFare: number;
   taxes: number;
   price: number;
+  /** Each leg; dates are "MM/DD/YYYY HH:MM" local to the airport. */
+  segments?: { origin: string; destination: string; originCity: string; destinationCity: string; depart: string; arrive: string }[];
 };
 
 export type SearchInput = { origin: string; destination: string; travelDate: string; adults: number; cabin: string };
