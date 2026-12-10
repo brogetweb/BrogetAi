@@ -6,12 +6,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRequireAuth } from "@/components/chrome";
 import { BoardingPass, PastTicket } from "@/components/boarding-pass";
 import { Icon } from "@/components/icons";
-import { cityOf, downloadTicket, getOrder, inr, trips, type Order } from "@/lib/api";
+import { cityOf, downloadTicket, getOrder, inr, localDay, trips, type Order } from "@/lib/api";
 import { payWithRazorpay } from "@/lib/razorpay";
 
 type Tab = "upcoming" | "completed";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay(0);
 const flightOf = (o: Order) => (o.flight || {}) as Record<string, string>;
 const isUpcoming = (o: Order) => (flightOf(o).date || "") >= today() && o.status !== "failed";
 const dayDiff = (date: string) => Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today()}T00:00:00`).getTime()) / 86_400_000);

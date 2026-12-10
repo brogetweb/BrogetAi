@@ -68,7 +68,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3 px-4 sm:h-[68px] sm:gap-6">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{navItems}</nav>
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">{navItems}</nav>
         <div className="ml-auto flex items-center gap-2">
           {user ? (
             <div className="relative">
@@ -97,7 +97,7 @@ export function Header() {
         </div>
       </div>
       <AuthDrawer />
-      <nav aria-label="Main mobile" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line/70 px-3 pb-2 pt-1 md:hidden [&>a>span:last-child]:hidden">{navItems}</nav>
+      <nav aria-label="Main mobile" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line/70 px-3 pb-2 pt-1 lg:hidden [&>a>span:last-child]:hidden">{navItems}</nav>
     </header>
   );
 }

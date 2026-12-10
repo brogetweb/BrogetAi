@@ -1,37 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { FlightCard, FlightFilter, FlightList, FlightListHead, matchesQuery, useBookFlight } from "@/components/flight-card";
 import { Icon } from "@/components/icons";
-import { cityOf, searchFlights, type Flight, type SearchInput } from "@/lib/api";
+import { cityOf, localDay, type Flight, type SearchInput } from "@/lib/api";
+import { useFlightSearch } from "@/lib/use-flight-search";
 
 const FIRST = 8;
-
-function tomorrow() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
+const byDeparture = (list: Flight[]) => [...list].sort((a, b) => a.depart.localeCompare(b.depart));
 
 /** Live list of bookable flights on the home page, straight from the same search API. */
 export function HomeFlights() {
   const book = useBookFlight();
-  const [search] = useState<SearchInput>(() => ({ origin: "DEL", destination: "BOM", travelDate: tomorrow(), adults: 1, cabin: "0" }));
-  const [flights, setFlights] = useState<Flight[] | null>(null);
-  const [error, setError] = useState("");
+  const [search] = useState<SearchInput>(() => ({ origin: "DEL", destination: "BOM", travelDate: localDay(1), adults: 1, cabin: "0" }));
+  const result = useFlightSearch(search);
+  const { error, refreshing } = result;
+  const flights = useMemo(() => (result.flights ? byDeparture(result.flights) : null), [result.flights]);
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    searchFlights(search)
-      .then((res) => live && setFlights([...res.flights].sort((a, b) => a.depart.localeCompare(b.depart))))
-      .catch((e) => live && (setFlights([]), setError(e instanceof Error ? e.message : "Could not load flights.")));
-    return () => {
-      live = false;
-    };
-  }, [search]);
 
   const matched = useMemo(() => (flights ?? []).filter((f) => matchesQuery(f, query)), [flights, query]);
   const shown = all || query ? matched : matched.slice(0, FIRST);
@@ -44,7 +31,7 @@ export function HomeFlights() {
         <div>
           <p className="text-xs font-bold tracking-[.18em] text-brand">FLIGHTS AVAILABLE</p>
           <h2 className="mt-1 text-3xl font-extrabold">{cityOf(search.origin)} to {cityOf(search.destination)}</h2>
-          <p className="mt-1 text-sm text-muted">{dateLabel} · {flights ? `${flights.length} flights` : "loading…"} · Need another route or date? Use the search above.</p>
+          <p className="mt-1 text-sm text-muted">{dateLabel} · {flights ? `${flights.length} flights` : "loading live fares…"}{refreshing ? " · updating" : ""} · Need another route or date? Use the search above.</p>
         </div>
         <FlightFilter value={query} onChange={setQuery} />
       </div>

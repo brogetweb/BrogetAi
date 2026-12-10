@@ -1,17 +1,97 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { BosFlightClient } from './bos-flight.client';
 import { AirSearchDto } from './dto/air-search.dto';
 import { TicketPdfDto } from './dto/ticket-pdf.dto';
 import { mockAirSearchRaw } from './flight-mock';
 import { buildFlightTicketPdf } from './flight-ticket.pdf';
 
+type SearchResult = Awaited<ReturnType<FlightsService['fetchSearch']>>;
+type CacheEntry = { at: number; result?: SearchResult; pending?: Promise<SearchResult> };
+
+/** Fares this young are served straight from memory. */
+const FRESH_MS = 5 * 60_000;
+/** Older fares (up to this age) are still shown instantly while a refresh runs in the background. */
+const STALE_MS = 30 * 60_000;
+const MAX_ENTRIES = 300;
+/** The home page route (DEL to BOM, tomorrow) is kept warm so the first visitor never waits on BOS. */
+const WARM_EVERY_MS = 4 * 60_000;
+
 @Injectable()
-export class FlightsService {
+export class FlightsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(FlightsService.name);
+  private readonly cache = new Map<string, CacheEntry>();
+  private warmTimer?: NodeJS.Timeout;
 
   constructor(private readonly bos: BosFlightClient) {}
 
-  async search(input: AirSearchDto) {
+  onModuleInit() {
+    if (this.bos.mockEnabled() || process.env.NODE_ENV === 'test') return;
+    const warm = () => {
+      for (const travelDate of [istDay(1), istDay(2)]) {
+        void this.search({ origin: 'DEL', destination: 'BOM', travelDate, adults: 1, cabin: '0' }, { refresh: true }).catch((error: unknown) =>
+          this.logger.warn(`Warm-up search failed: ${error instanceof Error ? error.message : String(error)}`),
+        );
+      }
+    };
+    setTimeout(warm, 3_000).unref();
+    this.warmTimer = setInterval(warm, WARM_EVERY_MS);
+    this.warmTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.warmTimer) clearInterval(this.warmTimer);
+  }
+
+  /** Cached AirSearch: fresh hits return at once, stale hits return at once and refresh in the background. */
+  async search(input: AirSearchDto, options: { refresh?: boolean } = {}): Promise<SearchResult> {
+    const key = cacheKey(input);
+    const now = Date.now();
+    const entry = this.cache.get(key);
+
+    if (entry?.result && !options.refresh) {
+      const age = now - entry.at;
+      if (age < FRESH_MS) return { ...entry.result, cached: true };
+      if (age < STALE_MS) {
+        if (!entry.pending) void this.load(key, input).catch(() => undefined);
+        return { ...entry.result, cached: true };
+      }
+    }
+    if (entry?.pending) return entry.pending;
+    return this.load(key, input);
+  }
+
+  private load(key: string, input: AirSearchDto): Promise<SearchResult> {
+    const previous = this.cache.get(key);
+    const pending = this.fetchSearch(input)
+      .then((result) => {
+        this.cache.set(key, { at: Date.now(), result });
+        this.trimCache();
+        return result;
+      })
+      .catch((error: unknown) => {
+        // Keep the last good fares if a refresh fails; drop the entry if there were none.
+        if (previous?.result) this.cache.set(key, { at: previous.at, result: previous.result });
+        else this.cache.delete(key);
+        throw error;
+      });
+    this.cache.set(key, { at: previous?.at ?? 0, result: previous?.result, pending });
+    return pending;
+  }
+
+  private trimCache() {
+    if (this.cache.size <= MAX_ENTRIES) return;
+    const now = Date.now();
+    for (const [key, entry] of this.cache) {
+      if (!entry.pending && now - entry.at > STALE_MS) this.cache.delete(key);
+    }
+    while (this.cache.size > MAX_ENTRIES) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
+    }
+  }
+
+  private async fetchSearch(input: AirSearchDto) {
     const origin = codeOf(input.origin);
     const destination = codeOf(input.destination);
     if (origin === destination) throw new BadGatewayException('Origin and destination must be different.');
@@ -78,8 +158,11 @@ export class FlightsService {
       travelDate: input.travelDate,
       count: flights.length,
       mock,
+      cached: false,
+      fetchedAt: new Date().toISOString(),
       flights,
-      provider: mock ? { mode: 'local_mock' } : raw,
+      // The raw BOS payload is ~1 MB per search and no client reads it, so it is not sent.
+      provider: { mode: mock ? 'local_mock' : 'live_bos' },
     };
   }
 
@@ -133,6 +216,28 @@ function codeOf(value: string) {
   const trimmed = value.trim().toUpperCase();
   if (/^[A-Z]{3}$/.test(trimmed)) return trimmed;
   return trimmed.slice(0, 3);
+}
+
+/** Same search, same key: route, dates, travellers, cabin and airline filter. */
+function cacheKey(input: AirSearchDto) {
+  return [
+    codeOf(input.origin),
+    codeOf(input.destination),
+    input.travelDate,
+    input.bookingType ?? 0,
+    input.bookingType === 1 ? input.returnDate ?? '' : '',
+    input.adults ?? 1,
+    input.children ?? 0,
+    input.infants ?? 0,
+    input.cabin ?? '0',
+    input.airlineCode?.trim().toUpperCase() ?? '',
+  ].join('|');
+}
+
+/** Calendar day in India (YYYY-MM-DD), `offset` days from today. */
+function istDay(offset: number) {
+  const ist = new Date(Date.now() + 5.5 * 3_600_000 + offset * 86_400_000);
+  return ist.toISOString().slice(0, 10);
 }
 
 /** YYYY-MM-DD → MM/DD/YYYY for BOS AirSearch. */
