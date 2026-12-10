@@ -31,7 +31,7 @@ export function HomeSearch() {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.id)}
-              className={`relative flex shrink-0 items-center gap-2 rounded-t-2xl px-3.5 py-3 text-sm font-bold transition sm:px-5 ${active ? "bg-white text-ink" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
+              className={`relative flex shrink-0 items-center gap-2 rounded-t-2xl px-4 py-3 text-sm font-bold transition sm:px-6 ${active ? "bg-white text-ink" : "bg-ink/45 text-white/85 backdrop-blur-sm hover:bg-ink/60 hover:text-white"}`}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill={t.id === "flights" ? "currentColor" : "none"} stroke={t.id === "flights" ? "none" : "currentColor"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>
               {t.label}

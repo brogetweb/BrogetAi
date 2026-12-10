@@ -1,108 +1,115 @@
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import { HeroDeal } from "@/components/hero-deal";
 import { HomeFlights } from "@/components/home-flights";
 import { HomeSearch } from "@/components/home-search";
 import { Icon, type IconName } from "@/components/icons";
+import busPhoto from "../../public/images/bus.jpg";
+import wingPhoto from "../../public/images/hero-wing.jpg";
+import hotelPhoto from "../../public/images/hotel.jpg";
+import runwayPhoto from "../../public/images/runway.jpg";
+import cloudsPhoto from "../../public/images/sunset-clouds.jpg";
 
 const trust: [IconName, string, string][] = [
-  ["lock", "Secure payments", "UPI, cards & net banking"],
-  ["bolt", "Instant e-ticket", "PDF in My trips after payment"],
+  ["lock", "Secure payments", "UPI, cards and net banking"],
   ["tag", "No hidden charges", "Full price before you pay"],
+  ["suitcase", "Trips in one place", "Every booking in My trips"],
   ["headset", "Real help", "support@brogetai.com"],
 ];
 
 const steps: [string, string][] = [
   ["Search", "Compare fares across airlines. No sign-up needed to look."],
-  ["Create your profile", "Name, mobile and email, once. Required before booking."],
-  ["Book & pay", "Add travellers, see the full price with taxes, pay securely."],
-  ["Fly", "Your trip and e-ticket stay in My trips."],
+  ["Create your profile", "Name, mobile and email, just once."],
+  ["Book and pay", "Add travellers, check the full price with taxes, pay securely."],
+  ["Fly", "Your trip and ticket stay in My trips."],
 ];
 
-const products: [IconName, string, string, boolean][] = [
-  ["plane", "Flights", "Domestic & international fares from every major airline.", true],
-  ["hotel", "Hotels", "Stays across India with the same traveller profile.", false],
-  ["bus", "Bus", "Intercity buses with live seat maps.", false],
-];
+/** The page shows tomorrow's date, so the prerendered copy must not outlive the day. */
+export const revalidate = 600;
 
 export default function Home() {
   return (
     <>
-      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#0b1630_0%,#123a8f_55%,#1d5bff_100%)] pb-16 pt-12 text-white md:pt-16">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sky/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-sun/25 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:22px_22px]" />
-        <div className="relative mx-auto max-w-6xl px-4">
-          <h1 className="max-w-3xl text-[34px] font-extrabold leading-[1.08] sm:text-4xl md:text-6xl">Flights, hotels & buses,<br className="hidden md:block" /> all in one place.</h1>
-          <p className="mt-4 max-w-xl text-base text-white/75 md:text-lg">Compare fares from every major airline. Browse freely and create your profile only when you&apos;re ready to book.</p>
-          <div className="mt-9">
-            <HomeSearch />
-          </div>
-          <ul className="mt-8 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            {trust.map(([icon, title, copy]) => (
-              <li key={title} className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15"><Icon name={icon} size={19} /></span>
-                <span>
-                  <span className="block font-bold">{title}</span>
-                  <span className="block text-xs text-white/60">{copy}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+      <section className="relative isolate bg-ink text-white">
+        <Image src={wingPhoto} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-10 object-cover object-[70%_40%]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,18,44,.9)_0%,rgba(8,18,44,.68)_42%,rgba(8,18,44,.12)_78%)] max-sm:bg-[linear-gradient(180deg,rgba(8,18,44,.82),rgba(8,18,44,.6))]" />
+        <div className="mx-auto max-w-6xl px-4 pb-40 pt-14 sm:pb-28 md:pt-24 lg:pb-24">
+          <h1 className="max-w-3xl text-balance text-[42px] font-extrabold leading-[1.04] sm:text-6xl md:text-[68px]">Fly anywhere in India at honest fares.</h1>
+          <p className="mt-5 max-w-lg text-base leading-7 text-white/85 md:text-lg">Compare every major airline in one search, pick the time that suits you and see the full price before you pay.</p>
+          <div className="mt-8"><HeroDeal /></div>
         </div>
       </section>
 
-      <section className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-3 px-4 py-6 text-sm font-bold text-subtle">
-          <span className="text-xs tracking-[.18em]">TOP AIRLINES</span>
-          {["IndiGo", "Air India", "Akasa Air", "SpiceJet", "Air India Express", "Vistara"].map((n) => <span key={n} className="text-muted">{n}</span>)}
-        </div>
-      </section>
+      <div className="relative z-10 mx-auto -mt-32 max-w-6xl px-4 sm:-mt-20 lg:-mt-16"><HomeSearch /></div>
+
+      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-6 px-4 pt-10 lg:grid-cols-4">
+        {trust.map(([icon, title, copy]) => (
+          <li key={title} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <Icon name={icon} size={26} strokeWidth={1.7} className="shrink-0 text-brand" />
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">{title}</span>
+              <span className="block break-words text-xs text-muted">{copy}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
 
       <HomeFlights />
 
-      <section className="mx-auto max-w-6xl px-4 pt-20">
-        <p className="text-xs font-bold tracking-[.18em] text-brand">EVERYTHING IN ONE APP</p>
-        <h2 className="mt-1 text-3xl font-extrabold">Book more than flights</h2>
-        <div className="mt-8 grid gap-10 md:grid-cols-3">
-          {products.map(([icon, title, copy, live]) => (
-            <div key={title} className="border-l-2 border-line pl-5">
-              <span className={`grid h-12 w-12 place-items-center rounded-2xl ${live ? "bg-[#eef4ff] text-brand" : "bg-sun/10 text-sun"}`}><Icon name={icon} size={24} /></span>
-              <p className="mt-3 flex items-center gap-2 font-display text-xl font-extrabold">
-                {title}
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${live ? "bg-emerald-50 text-emerald-700" : "bg-sun/10 text-sun"}`}>{live ? "Live" : "Coming soon"}</span>
-              </p>
-              <p className="mt-1.5 text-sm leading-6 text-muted">{copy}</p>
-            </div>
-          ))}
+      <section className="mx-auto max-w-6xl px-4 pt-20 md:pt-28">
+        <h2 className="text-3xl font-extrabold md:text-4xl">Book more than flights</h2>
+        <div className="mt-8 grid gap-4 md:h-[440px] md:grid-cols-[1.5fr_1fr] md:grid-rows-2">
+          <PhotoLink href="/flights?from=DEL&to=BOM&adults=1&cabin=0" photo={cloudsPhoto} title="Flights" copy="Fares from every major airline, in India and abroad." action="Search flights" large />
+          <PhotoLink href="/hotels" photo={hotelPhoto} title="Hotels" copy="Stays across India with the same profile." action="Coming soon" />
+          <PhotoLink href="/bus" photo={busPhoto} title="Bus" copy="Intercity buses with live seat maps." action="Coming soon" />
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-20">
-        <p className="text-xs font-bold tracking-[.18em] text-brand">HOW IT WORKS</p>
-        <h2 className="mt-1 text-3xl font-extrabold">Four steps to take off</h2>
-        <ol className="relative mt-10 grid gap-8 md:grid-cols-4">
-          <span aria-hidden className="absolute left-5 right-5 top-5 hidden h-px bg-line md:block" />
-          {steps.map(([title, copy], i) => (
-            <li key={title} className="relative">
-              <span className="relative grid h-10 w-10 place-items-center rounded-full bg-[linear-gradient(140deg,#3a74ff,#0ea5e9)] font-display text-sm font-bold text-white ring-8 ring-[#f6f8fc]">{i + 1}</span>
-              <p className="mt-4 font-display text-lg font-bold">{title}</p>
-              <p className="mt-1 text-sm leading-6 text-muted">{copy}</p>
-            </li>
-          ))}
-        </ol>
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-20 md:grid-cols-2 md:gap-16 md:pt-28">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-3xl md:aspect-[4/5] md:max-h-[540px] md:w-full">
+          <Image src={runwayPhoto} alt="Aircraft taxiing in front of an airport terminal" fill placeholder="blur" sizes="(min-width: 768px) 540px, 100vw" className="object-cover" />
+        </div>
+        <div>
+          <h2 className="text-3xl font-extrabold md:text-4xl">Four steps to take off</h2>
+          <ol className="mt-8">
+            {steps.map(([title, copy], i) => (
+              <li key={title} className="relative flex gap-5 pb-8 last:pb-0">
+                {i < steps.length - 1 ? <span aria-hidden className="absolute bottom-0 left-5 top-10 w-px bg-brand/25" /> : null}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand font-display font-extrabold text-white">{i + 1}</span>
+                <div className="pt-1">
+                  <p className="font-display text-xl font-extrabold">{title}</p>
+                  <p className="mt-1 leading-6 text-muted">{copy}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      <section className="-mb-16 mt-20 bg-[linear-gradient(120deg,#0b1630,#123a8f)] text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 px-4 py-12 md:flex-row md:items-center">
-          <div>
-            <p className="font-display text-3xl font-extrabold">Ready when you are.</p>
-            <p className="mt-1 text-white/70">Create your free profile once. Every booking after that takes seconds.</p>
-          </div>
-          <div className="flex gap-3">
-            <Link href="/register" className="btn-sun px-6 py-3">Create profile</Link>
-            <Link href="/flights?from=DEL&to=BOM&adults=1&cabin=0" className="btn rounded-xl border border-white/25 px-6 py-3 text-white hover:bg-white/10">Browse flights</Link>
+      <section className="relative isolate -mb-16 mt-20 overflow-hidden bg-ink text-white md:mt-28">
+        <Image src={cloudsPhoto} alt="" fill sizes="100vw" className="-z-10 object-cover object-[50%_62%]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,18,44,.88),rgba(8,18,44,.45))]" />
+        <div className="mx-auto max-w-6xl px-4 py-20 md:py-28">
+          <p className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">Ready when you are.</p>
+          <p className="mt-3 max-w-md text-lg text-white/85">Create your free profile once. Every booking after that is quicker.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/register" className="btn-sun px-7 py-3.5">Create profile</Link>
+            <Link href="/flights?from=DEL&to=BOM&adults=1&cabin=0" className="btn border border-white/40 px-7 py-3.5 text-white hover:bg-white/10">Browse flights</Link>
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+function PhotoLink({ href, photo, title, copy, action, large = false }: { href: string; photo: StaticImageData; title: string; copy: string; action: string; large?: boolean }) {
+  return (
+    <Link href={href} className={`group relative isolate flex min-h-[200px] flex-col justify-end overflow-hidden rounded-3xl p-6 text-white ${large ? "min-h-[280px] md:row-span-2 md:p-8" : "md:min-h-0"}`}>
+      <Image src={photo} alt="" fill placeholder="blur" sizes={large ? "(min-width: 768px) 660px, 100vw" : "(min-width: 768px) 440px, 100vw"} className="-z-20 object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" />
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(8,18,44,.88),rgba(8,18,44,.05)_75%)]" />
+      <span className={`font-display font-extrabold ${large ? "text-4xl" : "text-2xl"}`}>{title}</span>
+      <span className="mt-1 text-sm text-white/85">{copy}</span>
+      <span className="mt-3 inline-flex items-center gap-2 text-sm font-bold">{action}{large ? <Icon name="arrow" size={16} className="transition group-hover:translate-x-1" /> : null}</span>
+    </Link>
   );
 }

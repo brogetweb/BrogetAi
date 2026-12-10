@@ -25,6 +25,8 @@ export type Flight = {
   baseFare: number;
   taxes: number;
   price: number;
+  /** Each leg; dates are "MM/DD/YYYY HH:MM" local to the airport. */
+  segments?: { origin: string; destination: string; originCity: string; destinationCity: string; depart: string; arrive: string }[];
 };
 
 export type SearchInput = { origin: string; destination: string; travelDate: string; adults: number; cabin: string };
@@ -166,17 +168,71 @@ export function changePassword(currentPassword: string, newPassword: string) {
   return call<{ ok: boolean; message: string }>("/book/auth/change-password", { method: "POST", auth: true, body: JSON.stringify({ currentPassword, newPassword }) });
 }
 
-export async function searchFlights(input: SearchInput) {
-  const body = JSON.stringify({ origin: input.origin, destination: input.destination, travelDate: input.travelDate, adults: input.adults, cabin: input.cabin, bookingType: 0 });
-  const guest = () => call<{ flights: Flight[]; mock: boolean }>("/book/flights/search/guest", { method: "POST", body });
-  if (!session.token()) return guest();
+/** Calendar day in India as YYYY-MM-DD, `offset` days from today. Same answer on the server and in the browser. */
+export function localDay(offset = 0) {
+  return new Date(Date.now() + 5.5 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+}
+
+type SearchResponse = { flights: Flight[]; mock: boolean };
+type CachedSearch = { at: number; flights: Flight[] };
+
+const CACHE_PREFIX = "bb:search:";
+/** Results this old are shown instantly on the next visit while fresh fares load. */
+const CACHE_MAX_AGE = 30 * 60_000;
+const CACHE_KEEP = 4;
+
+const searchKey = (input: SearchInput) => `${CACHE_PREFIX}${input.origin}|${input.destination}|${input.travelDate}|${input.adults}|${input.cabin}`;
+
+/** Last results for this exact search from this browser, if recent enough to show while refreshing. */
+export function cachedFlights(input: SearchInput): CachedSearch | null {
+  if (typeof window === "undefined") return null;
   try {
-    return await call<{ flights: Flight[]; mock: boolean }>("/book/flights/search", { method: "POST", auth: true, body });
-  } catch (error) {
-    // Expired session: show fares anyway (same results as a guest search).
-    if ((error as { status?: number }).status === 401) return guest();
-    throw error;
+    const hit = JSON.parse(localStorage.getItem(searchKey(input)) || "null") as CachedSearch | null;
+    return hit && Date.now() - hit.at < CACHE_MAX_AGE && Array.isArray(hit.flights) ? hit : null;
+  } catch {
+    return null;
   }
+}
+
+function rememberFlights(input: SearchInput, flights: Flight[]) {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && k !== searchKey(input));
+    const byAge = keys.map((k) => [k, (JSON.parse(localStorage.getItem(k) || "{}") as Partial<CachedSearch>).at ?? 0] as const).sort((a, b) => b[1] - a[1]);
+    byAge.slice(CACHE_KEEP - 1).forEach(([k]) => localStorage.removeItem(k));
+    localStorage.setItem(searchKey(input), JSON.stringify({ at: Date.now(), flights } satisfies CachedSearch));
+  } catch {
+    // Storage full or blocked: caching is only a speed-up.
+  }
+}
+
+const inflight = new Map<string, Promise<SearchResponse>>();
+
+/** Flight search. Two components asking for the same search at the same time share one request. */
+export function searchFlights(input: SearchInput): Promise<SearchResponse> {
+  const key = searchKey(input);
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const request = runSearch(input).finally(() => inflight.delete(key));
+  inflight.set(key, request);
+  return request;
+}
+
+async function runSearch(input: SearchInput): Promise<SearchResponse> {
+  const body = JSON.stringify({ origin: input.origin, destination: input.destination, travelDate: input.travelDate, adults: input.adults, cabin: input.cabin, bookingType: 0 });
+  const guest = () => call<SearchResponse>("/book/flights/search/guest", { method: "POST", body });
+  let result: SearchResponse;
+  if (!session.token()) result = await guest();
+  else {
+    try {
+      result = await call<SearchResponse>("/book/flights/search", { method: "POST", auth: true, body });
+    } catch (error) {
+      // Expired session: show fares anyway (same results as a guest search).
+      if ((error as { status?: number }).status !== 401) throw error;
+      result = await guest();
+    }
+  }
+  if (!result.mock) rememberFlights(input, result.flights);
+  return result;
 }
 
 export const quote = (netFare: number, sector: string) => call<Quote>("/book/flights/quote", { method: "POST", body: JSON.stringify({ netFare, sector }) });
@@ -245,10 +301,71 @@ export const airports: [string, string][] = [
   ["IXC", "Chandigarh"],
   ["ATQ", "Amritsar"],
   ["PAT", "Patna"],
+  ["GOX", "Goa Mopa"],
+  ["NMI", "Navi Mumbai"],
+  ["AYJ", "Ayodhya"],
+  ["IXA", "Agartala"],
+  ["IXB", "Bagdogra"],
+  ["BHO", "Bhopal"],
+  ["BBI", "Bhubaneswar"],
+  ["CJB", "Coimbatore"],
+  ["DBR", "Darbhanga"],
+  ["DED", "Dehradun"],
+  ["GOP", "Gorakhpur"],
+  ["GAU", "Guwahati"],
+  ["HBX", "Hubballi"],
+  ["IMF", "Imphal"],
+  ["IDR", "Indore"],
+  ["IXJ", "Jammu"],
+  ["JDH", "Jodhpur"],
+  ["KLH", "Kolhapur"],
+  ["IXL", "Leh"],
+  ["IXM", "Madurai"],
+  ["IXE", "Mangaluru"],
+  ["NAG", "Nagpur"],
+  ["IXZ", "Port Blair"],
+  ["IXD", "Prayagraj"],
+  ["RPR", "Raipur"],
+  ["IXR", "Ranchi"],
+  ["SAG", "Shirdi"],
+  ["SXR", "Srinagar"],
+  ["STV", "Surat"],
+  ["TRV", "Thiruvananthapuram"],
+  ["TRZ", "Tiruchirappalli"],
+  ["TIR", "Tirupati"],
+  ["UDR", "Udaipur"],
+  ["BDQ", "Vadodara"],
+  ["VNS", "Varanasi"],
+  ["VGA", "Vijayawada"],
+  ["VTZ", "Visakhapatnam"],
   ["DXB", "Dubai"],
   ["SIN", "Singapore"],
   ["BKK", "Bangkok"],
 ];
+/** Other names people type for these cities. */
+export const airportWords: Record<string, string> = {
+  DEL: "New Delhi Noida Gurgaon Gurugram",
+  BOM: "Bombay",
+  BLR: "Bangalore",
+  MAA: "Madras",
+  CCU: "Calcutta",
+  GOI: "Dabolim",
+  GOX: "Manohar North Goa",
+  COK: "Cochin",
+  IXB: "Siliguri Darjeeling",
+  BBI: "Odisha",
+  HBX: "Hubli",
+  KLH: "Sangli Miraj",
+  IXE: "Mangalore",
+  IXZ: "Andaman",
+  IXD: "Allahabad",
+  SXR: "Kashmir",
+  TRV: "Trivandrum",
+  TRZ: "Trichy",
+  BDQ: "Baroda",
+  VNS: "Banaras Kashi",
+  VTZ: "Vizag",
+};
 const international = new Set(["DXB", "SIN", "BKK"]);
 export const sectorOf = (from: string, to: string) => (international.has(from) || international.has(to) ? "international" : "domestic");
 export const cityOf = (code: string) => airports.find(([c]) => c === code)?.[1] ?? code;

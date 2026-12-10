@@ -1,10 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { FlightCard, FlightFilter, FlightList, FlightListHead, matchesQuery, useBookFlight } from "@/components/flight-card";
 import { SearchForm } from "@/components/search-form";
-import { cityOf, searchFlights, session, type Flight, type SearchInput } from "@/lib/api";
+import { cityOf, localDay, session, type SearchInput } from "@/lib/api";
+import { useFlightSearch } from "@/lib/use-flight-search";
 
 export default function FlightsPage() {
   return (
@@ -16,12 +17,6 @@ export default function FlightsPage() {
 
 type Sort = "cheap" | "early" | "fast";
 
-function inDays(n: number) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 function Results() {
   const params = useSearchParams();
   const book = useBookFlight();
@@ -29,31 +24,20 @@ function Results() {
     () => ({
       origin: params.get("from") || "DEL",
       destination: params.get("to") || "BOM",
-      travelDate: params.get("date") || inDays(1),
+      travelDate: params.get("date") || localDay(1),
       adults: Number(params.get("adults") || 1),
       cabin: params.get("cabin") || "0",
     }),
     [params],
   );
-  const [flights, setFlights] = useState<Flight[] | null>(null);
-  const [error, setError] = useState("");
+  const { flights, error, refreshing } = useFlightSearch(search);
   const [sort, setSort] = useState<Sort>("cheap");
   const [nonstop, setNonstop] = useState(false);
   const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    let live = true;
-    searchFlights(search)
-      .then((res) => live && (setFlights(res.flights), setError("")))
-      .catch((e) => live && (setFlights([]), setError(e instanceof Error ? e.message : "Search failed.")));
-    return () => {
-      live = false;
-    };
-  }, [search]);
-
   const shown = useMemo(() => {
     const mins = (d: string) => {
-      const hm = /^(\d{1,2}):(\d{2})$/.exec(d.trim());
+      const hm = /^(\d{1,3})h?:(\d{1,2})m?$/i.exec(d.trim());
       if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
       return Number(/(\d+)h/.exec(d)?.[1] ?? 0) * 60 + Number(/(\d+)m/.exec(d)?.[1] ?? 0);
     };
@@ -61,6 +45,7 @@ function Results() {
     return [...rows].sort((a, b) => (sort === "cheap" ? a.price - b.price : sort === "early" ? a.depart.localeCompare(b.depart) : mins(a.duration) - mins(b.duration)));
   }, [flights, sort, nonstop, query]);
 
+  const minPrice = flights?.length ? Math.min(...flights.map((f) => f.price)) : 0;
   const dateLabel = new Date(search.travelDate).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -69,7 +54,7 @@ function Results() {
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">{cityOf(search.origin)} → {cityOf(search.destination)}</h1>
-          <p className="text-sm text-muted">{dateLabel} · {search.adults} adult{search.adults > 1 ? "s" : ""} · {flights ? `${shown.length} of ${flights.length} flights` : "searching…"}</p>
+          <p className="text-sm text-muted">{dateLabel} · {search.adults} adult{search.adults > 1 ? "s" : ""} · {flights ? `${shown.length} of ${flights.length} flights` : "searching…"}{refreshing ? <span className="ml-2 inline-flex items-center gap-1.5 text-brand"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />Updating fares</span> : null}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
           <FlightFilter value={query} onChange={setQuery} />
@@ -99,7 +84,7 @@ function Results() {
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} lowest={f.price === minPrice} onBook={() => book(f, search)} />)}
           </FlightList>
         ) : null}
       </div>
