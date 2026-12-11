@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AgentsModule } from './modules/agents/agents.module';
+import { BusModule } from './modules/bus/bus.module';
 import { CreditModule } from './modules/credit/credit.module';
 import { CustomersModule } from './modules/customers/customers.module';
 // KYC is paused. Restore this import when document checks are needed again.
@@ -34,6 +35,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     WalletModule,
     BookModule,
     FlightsModule,
+    BusModule,
   ],
 })
 export class AppModule {}

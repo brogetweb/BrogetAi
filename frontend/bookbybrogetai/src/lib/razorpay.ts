@@ -1,6 +1,6 @@
 "use client";
 
-import { verifyRazorpay, type Order, type RazorpaySuccess, type Traveller } from "@/lib/api";
+import { verifyRazorpay as verifyFlight, type Order, type RazorpaySuccess, type Traveller } from "@/lib/api";
 
 type RazorpayInstance = { open: () => void; on: (event: string, cb: (e: unknown) => void) => void };
 type RazorpayCtor = new (options: Record<string, unknown>) => RazorpayInstance;
@@ -25,31 +25,36 @@ function loadCheckout(): Promise<RazorpayCtor> {
   return loading;
 }
 
-export type PayOutcome = { kind: "paid"; order: Order } | { kind: "dismissed" } | { kind: "pending" };
+type Payable = { requestId: string; status: string; razorpay?: Order["razorpay"] };
+export type PayOutcome<T = Order> = { kind: "paid"; order: T } | { kind: "dismissed" } | { kind: "pending" };
+
+export function payWithRazorpay(order: Order, user: Traveller) {
+  const f = order.flight ?? {};
+  return openRazorpay(order, user, `Flight ${f.fromCode ?? ""} to ${f.toCode ?? ""}`.trim(), verifyFlight);
+}
 
 /**
- * Opens the Razorpay window for a flight order and resolves once the payer finishes or closes it.
+ * Opens the Razorpay window for an order and resolves once the payer finishes or closes it.
  * Success is confirmed on our server (signature + captured payment) before it counts as paid.
  */
-export async function payWithRazorpay(order: Order, user: Traveller): Promise<PayOutcome> {
+export async function openRazorpay<T extends Payable>(order: T, user: Traveller, description: string, verify: (requestId: string, result: RazorpaySuccess) => Promise<T>): Promise<PayOutcome<T>> {
   const rzp = order.razorpay;
   if (!rzp) throw new Error("Online payment is not available for this booking.");
   const Razorpay = await loadCheckout();
-  const f = order.flight ?? {};
-  return new Promise<PayOutcome>((resolve) => {
+  return new Promise<PayOutcome<T>>((resolve) => {
     const instance = new Razorpay({
       key: rzp.keyId,
       order_id: rzp.orderId,
       amount: rzp.amount,
       currency: rzp.currency,
       name: "Book by Broget AI",
-      description: `Flight ${f.fromCode ?? ""} to ${f.toCode ?? ""}`.trim(),
+      description,
       prefill: { name: user.name, email: user.email, contact: user.phone },
       notes: { requestId: order.requestId },
       theme: { color: "#1d5bff" },
       handler: (result: RazorpaySuccess) => {
-        verifyRazorpay(order.requestId, result)
-          .then((o) => resolve(o.status === "paid" || o.status === "ticketed" ? { kind: "paid", order: o } : { kind: "pending" }))
+        verify(order.requestId, result)
+          .then((o) => resolve(o.status === "pending" ? { kind: "pending" } : { kind: "paid", order: o }))
           .catch(() => resolve({ kind: "pending" }));
       },
       modal: { ondismiss: () => resolve({ kind: "dismissed" }) },

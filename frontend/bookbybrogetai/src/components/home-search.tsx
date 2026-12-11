@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BusSearchForm } from "@/components/bus-search-form";
 import { HotelSearchForm } from "@/components/hotel-search-form";
 import { SearchForm } from "@/components/search-form";
 
@@ -12,11 +13,7 @@ const tabs: { id: Product; label: string; soon?: boolean; icon: React.ReactNode 
   { id: "bus", label: "Bus", soon: true, icon: <path d="M6 17h12M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M5 11h14M7 20v-3M17 20v-3M8 14h.01M16 14h.01" /> },
 ];
 
-const soonCopy = {
-  bus: { title: "Bus tickets are coming soon", copy: "Intercity buses with live seat maps are on the way. Your traveller profile will work here too." },
-};
-
-/** Product switcher on the home hero: Flights live, Hotels as a preview, Bus coming soon. */
+/** Product switcher on the home hero: Flights live, Hotels and Bus as previews. */
 export function HomeSearch() {
   const [tab, setTab] = useState<Product>("flights");
   return (
@@ -49,13 +46,8 @@ export function HomeSearch() {
           <HotelSearchForm />
         </div>
       ) : (
-        <div className="rounded-2xl rounded-tl-none bg-white px-6 py-10 text-center shadow-[0_14px_34px_-22px_rgba(11,22,48,.35)] sm:py-12">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sun/10 text-sun">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{tabs.find((t) => t.id === tab)?.icon}</svg>
-          </span>
-          <p className="mt-4 font-display text-2xl font-extrabold text-ink">{soonCopy[tab].title}</p>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{soonCopy[tab].copy}</p>
-          <button type="button" onClick={() => setTab("flights")} className="btn-primary mt-6 px-6">Search flights meanwhile</button>
+        <div className="[&>form]:rounded-tl-none">
+          <BusSearchForm />
         </div>
       )}
     </div>

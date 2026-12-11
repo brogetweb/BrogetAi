@@ -97,7 +97,7 @@ export const trips = {
 
 const TIMEOUT_MS = 25_000; // same as book-mobile
 
-async function send(path: string, init: RequestInit & { auth?: boolean }) {
+export async function send(path: string, init: RequestInit & { auth?: boolean }) {
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   const token = session.token();
   if (init.auth && token) headers.Authorization = `Bearer ${token}`;
@@ -111,7 +111,7 @@ async function send(path: string, init: RequestInit & { auth?: boolean }) {
   }
 }
 
-async function call<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const res = await send(path, init);
   const body = await res.json().catch(() => ({}));
   if (res.status === 401 && init.auth) session.clear();
@@ -273,12 +273,17 @@ export async function downloadTicket(order: Order) {
       gst: order.gst,
     }),
   });
+  await savePdf(res, `eticket-${order.requestId}.pdf`);
+}
+
+/** Saves a ticket answer from our API as a file. */
+export async function savePdf(res: Response, fallbackName: string) {
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { message?: string | string[] };
     const detail = Array.isArray(body.message) ? body.message.join(", ") : body.message;
     throw new Error(`Could not download the e-ticket${detail ? `: ${detail}` : ` (HTTP ${res.status})`}.`);
   }
-  const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "")?.[1] || `eticket-${order.requestId}.pdf`;
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "")?.[1] || fallbackName;
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();

@@ -20,7 +20,7 @@ function filterOptions(options: PickerOption[], text: string) {
 }
 
 /** Search bar tile with a list that always opens below it. `searchable` tiles can be typed into. */
-export function PickerCell({ label, hint, value, options, onChange, searchable = false, compact, className = "" }: {
+export function PickerCell({ label, hint, value, options, onChange, searchable = false, compact, className = "", onType, selectedTitle, emptyText }: {
   label: string;
   hint: string;
   value: string;
@@ -29,6 +29,11 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
   searchable?: boolean;
   compact: boolean;
   className?: string;
+  /** For long lists: the parent loads matching `options` for the typed text, so they are shown as given. */
+  onType?: (text: string) => void;
+  /** Title of the chosen value when it may not be in `options`. */
+  selectedTitle?: string;
+  emptyText?: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -37,7 +42,7 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const selected = options.find((o) => o.value === value);
-  const shown = useMemo(() => filterOptions(options, text), [options, text]);
+  const shown = useMemo(() => (onType ? options : filterOptions(options, text)), [options, text, onType]);
 
   // Keep the list on screen, and the highlighted row inside the list.
   useEffect(() => {
@@ -54,6 +59,7 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
   function show() {
     if (open) return;
     setText("");
+    onType?.("");
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setOpen(true);
   }
@@ -99,10 +105,10 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
           autoComplete="off"
           spellCheck={false}
           readOnly={!searchable}
-          value={open && searchable ? text : selected?.title ?? value}
+          value={open && searchable ? text : (selectedTitle ?? selected?.title ?? value)}
           placeholder={open && searchable ? "Type a city" : undefined}
           onClick={show}
-          onChange={(e) => { setText(e.target.value); setActive(0); setOpen(true); }}
+          onChange={(e) => { setText(e.target.value); onType?.(e.target.value); setActive(0); setOpen(true); }}
           onKeyDown={onKeyDown}
           onBlur={() => { setOpen(false); setText(""); }}
           className={`block w-full cursor-pointer truncate border-0 bg-transparent p-0 font-display font-extrabold tracking-tight text-ink outline-none placeholder:font-bold placeholder:text-subtle ${searchable ? "focus:cursor-text" : ""} ${compact ? "text-base" : "mt-0.5 h-7 text-[22px] leading-7"}`}
@@ -133,7 +139,7 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
               {o.tag ? <span className="shrink-0 text-xs font-bold text-muted">{o.tag}</span> : null}
             </li>
           ))}
-          {shown.length === 0 ? <li className="px-3 py-3 text-sm text-muted">No city found for &quot;{text}&quot;.</li> : null}
+          {shown.length === 0 ? <li className="px-3 py-3 text-sm text-muted">{emptyText ?? `No city found for "${text}".`}</li> : null}
         </ul>
       ) : null}
     </div>
