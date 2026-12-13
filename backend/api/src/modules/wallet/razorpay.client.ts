@@ -17,6 +17,8 @@ export type RazorpayPayment = {
   acquirer_data?: { rrn?: string; upi_transaction_id?: string; bank_transaction_id?: string } | null;
 };
 
+export type RazorpayRefund = { id: string; payment_id: string; amount: number; status: 'pending' | 'processed' | 'failed' };
+
 /**
  * Razorpay Orders + Standard Checkout. Key ID/secret come from the Razorpay dashboard
  * (Account & Settings → API Keys). rzp_test_* keys run in test mode, rzp_live_* in live mode.
@@ -56,6 +58,15 @@ export class RazorpayClient {
   /** Needed only when the account is set to manual capture; auto-captured payments are already captured. */
   capture(paymentId: string, amountPaise: number) {
     return this.call<RazorpayPayment>('POST', `/payments/${encodeURIComponent(paymentId)}/capture`, { amount: amountPaise, currency: 'INR' });
+  }
+
+  refund(paymentId: string, amountPaise: number, notes: Record<string, string>) {
+    return this.call<RazorpayRefund>('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { amount: amountPaise, notes });
+  }
+
+  async paymentRefunds(paymentId: string) {
+    const body = await this.call<{ items?: RazorpayRefund[] }>('GET', `/payments/${encodeURIComponent(paymentId)}/refunds`);
+    return body.items ?? [];
   }
 
   /** Checkout success signature: HMAC_SHA256(order_id + "|" + payment_id, key_secret). */

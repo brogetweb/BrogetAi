@@ -5,15 +5,30 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRequireAuth } from "@/components/chrome";
 import { BoardingPass, PastTicket } from "@/components/boarding-pass";
+import { BusTicket, PastBusTicket } from "@/components/bus-ticket";
 import { Icon } from "@/components/icons";
 import { cityOf, downloadTicket, getOrder, inr, localDay, trips, type Order } from "@/lib/api";
-import { payWithRazorpay } from "@/lib/razorpay";
+import { clock, confirmTestBooking, getBusOrder, listBusOrders, verifyBusPayment, type BusOrder } from "@/lib/bus";
+import { openRazorpay, payWithRazorpay } from "@/lib/razorpay";
 
 type Tab = "upcoming" | "completed";
 
 const today = () => localDay(0);
 const flightOf = (o: Order) => (o.flight || {}) as Record<string, string>;
 const isUpcoming = (o: Order) => (flightOf(o).date || "") >= today() && o.status !== "failed";
+const isUpcomingBus = (o: BusOrder) => o.trip.date >= today() && !["failed", "cancelled", "expired"].includes(o.status);
+
+/** Flights and buses in one list, sorted by travel time. */
+type Trip = { id: string; at: string; upcoming: boolean; route: string; date: string } & ({ kind: "flight"; order: Order } | { kind: "bus"; order: BusOrder });
+const flightTrip = (o: Order): Trip => {
+  const f = flightOf(o);
+  return { kind: "flight", order: o, id: o.requestId, date: f.date || "", at: `${f.date || ""} ${f.depart || ""}`, upcoming: isUpcoming(o), route: `${cityOf(f.fromCode)} to ${cityOf(f.toCode)}` };
+};
+const busTrip = (o: BusOrder): Trip => {
+  const minutes = clock(o.trip.depart);
+  const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  return { kind: "bus", order: o, id: o.requestId, date: o.trip.date, at: `${o.trip.date} ${time}`, upcoming: isUpcomingBus(o), route: `${o.trip.fromCity} to ${o.trip.toCity}` };
+};
 const dayDiff = (date: string) => Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today()}T00:00:00`).getTime()) / 86_400_000);
 
 export default function TripsPage() {
@@ -29,21 +44,42 @@ function Trips() {
   const params = useSearchParams();
   const fresh = params.get("new") || "";
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const [tab, setTab] = useState<Tab>("upcoming");
+  const [buses, setBuses] = useState<BusOrder[] | null>(null);
+  const [chosenTab, setTab] = useState<Tab | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
     Promise.allSettled(trips.list().map((id) => getOrder(id))).then((rows) => setOrders(rows.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))));
+    listBusOrders().then(setBuses, () => {
+      setBuses([]);
+      setError("Your bus bookings could not be loaded. Please refresh the page.");
+    });
   }, [user]);
 
+  // A bus ticket that is still being issued updates by itself.
+  useEffect(() => {
+    const waiting = (buses ?? []).filter((b) => ["paid", "ticketing", "review", "cancelling"].includes(b.status));
+    if (!waiting.length) return;
+    const id = setTimeout(() => {
+      void Promise.allSettled(waiting.map((b) => getBusOrder(b.requestId))).then((rows) => {
+        const next = new Map(rows.flatMap((r) => (r.status === "fulfilled" ? [[r.value.requestId, r.value] as const] : [])));
+        setBuses((list) => (list ?? []).map((b) => next.get(b.requestId) ?? b));
+      });
+    }, 8000);
+    return () => clearTimeout(id);
+  }, [buses]);
+
+  const ready = orders !== null && buses !== null;
   const groups = useMemo(() => {
-    const all = orders ?? [];
-    const by = (dir: number) => (a: Order, b: Order) => dir * (flightOf(a).date || "").localeCompare(flightOf(b).date || "") || dir * (flightOf(a).depart || "").localeCompare(flightOf(b).depart || "");
-    return { upcoming: all.filter(isUpcoming).sort(by(1)), completed: all.filter((o) => !isUpcoming(o)).sort(by(-1)) };
-  }, [orders]);
-  const freshOrder = orders?.find((o) => o.requestId === fresh);
+    const all = [...(orders ?? []).map(flightTrip), ...(buses ?? []).map(busTrip)];
+    return { upcoming: all.filter((t) => t.upcoming).sort((x, y) => x.at.localeCompare(y.at)), completed: all.filter((t) => !t.upcoming).sort((x, y) => y.at.localeCompare(x.at)) };
+  }, [orders, buses]);
+  const freshOrder = orders?.find((o) => o.requestId === fresh) ?? buses?.find((o) => o.requestId === fresh);
+  // A new booking that did not work out is in the second tab, so open that one first.
+  const tab: Tab = chosenTab ?? (groups.completed.some((t) => t.id === fresh) ? "completed" : "upcoming");
+  const updateBus = (next: BusOrder) => setBuses((rows) => (rows ?? []).map((r) => (r.requestId === next.requestId ? next : r)));
 
   async function ticket(o: Order) {
     setBusy(o.requestId);
@@ -73,6 +109,23 @@ function Trips() {
     }
   }
 
+  async function payBus(o: BusOrder) {
+    if (!user) return;
+    setBusy(o.requestId);
+    setError("");
+    try {
+      if (!o.razorpay) return updateBus(await confirmTestBooking(o.requestId));
+      const outcome = await openRazorpay(o, { ...user, phone: o.travellerPhone || user.phone }, `Bus ${o.trip.fromCity} to ${o.trip.toCity}`, verifyBusPayment);
+      updateBus(outcome.kind === "paid" ? outcome.order : await getBusOrder(o.requestId).catch(() => o));
+      if (outcome.kind === "dismissed") setError("Payment not completed. No money was taken.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The booking could not be completed.");
+      updateBus(await getBusOrder(o.requestId).catch(() => o));
+    } finally {
+      setBusy("");
+    }
+  }
+
   if (!user) return <p className="p-10 text-center text-muted">Loading…</p>;
   const shown = groups[tab];
   const next = groups.upcoming[0];
@@ -85,7 +138,7 @@ function Trips() {
             <div>
               <h1 className="text-3xl font-extrabold">My trips</h1>
               <p className="mt-1 text-sm text-muted">
-                {orders === null ? "Loading your bookings…" : next ? `Next trip: ${cityOf(flightOf(next).fromCode)} to ${cityOf(flightOf(next).toCode)}, ${whenLabel(flightOf(next).date).toLowerCase()}.` : "Your flight bookings, e-tickets and payments in one place."}
+                {!ready ? "Loading your bookings…" : next ? `Next trip: ${next.route}, ${whenLabel(next.date).toLowerCase()}.` : "Your flights, buses, tickets and payments in one place."}
               </p>
             </div>
             <Link href="/" className="btn-primary"><Icon name="plane" size={16} /> Book a flight</Link>
@@ -94,7 +147,7 @@ function Trips() {
             {([["upcoming", "Upcoming"], ["completed", "Completed"]] as [Tab, string][]).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition sm:px-6 ${tab === id ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
                 {label}
-                <span className={`rounded-full px-2 py-0.5 text-[11px] ${tab === id ? "bg-brand text-white" : "bg-white text-muted"}`}>{orders ? groups[id].length : "…"}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] ${tab === id ? "bg-brand text-white" : "bg-white text-muted"}`}>{ready ? groups[id].length : "…"}</span>
               </button>
             ))}
           </div>
@@ -107,23 +160,29 @@ function Trips() {
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"><Icon name="check" size={18} strokeWidth={3} /></span>
             <div>
               <p className="font-bold text-emerald-900">Booking confirmed{freshOrder.pnr ? `, PNR ${freshOrder.pnr}` : ""}</p>
-              <p className="text-sm text-emerald-800">Your e-ticket is ready below. We have also saved it to your trips.</p>
+              <p className="text-sm text-emerald-800">{"testBooking" in freshOrder && freshOrder.testBooking ? "This is a test booking, so the ticket below is not valid for travel." : "Your e-ticket is ready below. We have also saved it to your trips."}</p>
             </div>
           </div>
         ) : null}
         {error ? <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
 
-        {orders === null ? (
+        {!ready ? (
           <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl border border-line bg-soft/60" />)}</div>
         ) : shown.length === 0 ? (
           <Empty tab={tab} />
         ) : tab === "upcoming" ? (
           <div className="space-y-6">
-            {shown.map((o) => <UpcomingTrip key={o.requestId} o={o} highlight={o.requestId === fresh} busy={busy === o.requestId} onTicket={() => void ticket(o)} onPay={() => void payNow(o)} />)}
+            {shown.map((t) =>
+              t.kind === "bus" ? (
+                <BusTicket key={t.id} order={t.order} when={whenLabel(t.date)} highlight={t.id === fresh} busy={busy === t.id} onPay={() => void payBus(t.order)} onChange={updateBus} />
+              ) : (
+                <UpcomingTrip key={t.id} o={t.order} highlight={t.id === fresh} busy={busy === t.id} onTicket={() => void ticket(t.order)} onPay={() => void payNow(t.order)} />
+              ),
+            )}
           </div>
         ) : (
           <div className="space-y-3">
-            {shown.map((o) => <PastTrip key={o.requestId} o={o} busy={busy === o.requestId} onTicket={() => void ticket(o)} />)}
+            {shown.map((t) => (t.kind === "bus" ? <PastBusTicket key={t.id} order={t.order} onTicketError={setError} /> : <PastTrip key={t.id} o={t.order} busy={busy === t.id} onTicket={() => void ticket(t.order)} />))}
           </div>
         )}
       </div>
@@ -174,7 +233,7 @@ function Empty({ tab }: { tab: Tab }) {
     <div className="rounded-2xl border border-dashed border-line bg-white px-6 py-14 text-center">
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#eef4ff] text-brand"><Icon name={tab === "upcoming" ? "plane" : "suitcase"} size={26} /></span>
       <p className="mt-4 font-display text-xl font-extrabold">{tab === "upcoming" ? "No upcoming trips" : "No past trips yet"}</p>
-      <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{tab === "upcoming" ? "Book a flight and it shows up here with your e-ticket and payment status." : "Trips move here after the travel date."}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{tab === "upcoming" ? "Book a flight or a bus and it shows up here with your ticket and payment status." : "Trips move here after the travel date."}</p>
       {tab === "upcoming" ? <Link href="/" className="btn-primary mt-6">Search flights</Link> : null}
     </div>
   );

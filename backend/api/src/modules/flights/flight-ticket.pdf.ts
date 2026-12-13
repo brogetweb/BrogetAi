@@ -27,7 +27,7 @@ export type FlightTicketPdfInput = {
   cabin?: string;
 };
 
-const C = {
+export const C = {
   ink: '#0B1630',
   navy: '#123A8F',
   brand: '#1D5BFF',
@@ -41,10 +41,10 @@ const C = {
   white: '#FFFFFF',
 };
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const L = 40;
-const W = PAGE_W - L * 2;
+export const PAGE_W = 595.28;
+export const PAGE_H = 841.89;
+export const L = 40;
+export const W = PAGE_W - L * 2;
 
 /** Lucide-style plane outline (24x24 viewBox), the same icon the website uses. */
 const PLANE =
@@ -273,7 +273,7 @@ function boardingPass(
   doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(12).text(inr(input.total), sL, y + h - 23, { width: sW, lineBreak: false });
 }
 
-function footer(doc: PDFKit.PDFDocument) {
+export function footer(doc: PDFKit.PDFDocument) {
   const y = PAGE_H - 46;
   doc.moveTo(L, y).lineTo(L + W, y).lineWidth(0.6).strokeColor(C.line).stroke();
   doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(9).text('Book by Broget AI', L, y + 12, { continued: true, lineBreak: false })
@@ -281,27 +281,27 @@ function footer(doc: PDFKit.PDFDocument) {
   doc.fillColor(C.subtle).fontSize(8).text('Computer generated e-ticket. No signature required.', L, y + 13, { width: W, align: 'right', lineBreak: false });
 }
 
-function panel(doc: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, title: string) {
+export function panel(doc: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, title: string) {
   doc.roundedRect(x, y, w, h, 10).lineWidth(0.8).strokeColor(C.line).stroke();
   doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(11).text(title, x + 16, y + 14, { lineBreak: false });
 }
 
-function sectionTitle(doc: PDFKit.PDFDocument, title: string, y: number) {
+export function sectionTitle(doc: PDFKit.PDFDocument, title: string, y: number) {
   doc.rect(L, y + 1, 3, 12).fill(C.brand);
   doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(12).text(title, L + 10, y, { lineBreak: false });
 }
 
-function label(doc: PDFKit.PDFDocument, text: string, x: number, y: number, width?: number, align: 'left' | 'right' = 'left') {
+export function label(doc: PDFKit.PDFDocument, text: string, x: number, y: number, width?: number, align: 'left' | 'right' = 'left') {
   doc.fillColor(C.subtle).font('Helvetica-Bold').fontSize(7).text(text, x, y, { width, align, characterSpacing: 1.2, lineBreak: false });
 }
 
-function field(doc: PDFKit.PDFDocument, name: string, value: string, x: number, y: number, width: number) {
+export function field(doc: PDFKit.PDFDocument, name: string, value: string, x: number, y: number, width: number) {
   label(doc, name, x, y);
   doc.fillColor(C.ink);
   fitText(doc, value || 'Not given', x, y + 10, width, 10.5, 'left');
 }
 
-function pill(doc: PDFKit.PDFDocument, x: number, y: number, text: string, fg: string, bg: string, anchor: 'left' | 'right') {
+export function pill(doc: PDFKit.PDFDocument, x: number, y: number, text: string, fg: string, bg: string, anchor: 'left' | 'right') {
   doc.font('Helvetica-Bold').fontSize(8);
   const w = doc.widthOfString(text, { characterSpacing: 1 }) + 20;
   const left = anchor === 'right' ? x - w : x;
@@ -319,7 +319,7 @@ function planeIcon(doc: PDFKit.PDFDocument, x: number, y: number, size: number, 
 }
 
 /** Decorative barcode, stable per PNR. */
-function barcode(doc: PDFKit.PDFDocument, seed: string, x: number, y: number, w: number, h: number) {
+export function barcode(doc: PDFKit.PDFDocument, seed: string, x: number, y: number, w: number, h: number) {
   let hash = 2166136261;
   let cx = x;
   let i = 0;
@@ -334,20 +334,20 @@ function barcode(doc: PDFKit.PDFDocument, seed: string, x: number, y: number, w:
 }
 
 /** Bold text on one line; shrinks the font (down to 7pt) until it fits the width. */
-function fitText(doc: PDFKit.PDFDocument, text: string, x: number, y: number, width: number, size: number, align: 'left' | 'right') {
+export function fitText(doc: PDFKit.PDFDocument, text: string, x: number, y: number, width: number, size: number, align: 'left' | 'right') {
   doc.font('Helvetica-Bold');
   let s = size;
   while (s > 7 && doc.fontSize(s).widthOfString(text) > width) s -= 0.5;
   doc.fillColor(C.ink).fontSize(s).text(text, x, y + (size - s) / 2, { width, align, lineBreak: false });
 }
 
-function newPage(doc: PDFKit.PDFDocument) {
+export function newPage(doc: PDFKit.PDFDocument) {
   doc.addPage({ size: 'A4', margin: 0 });
   return 48;
 }
 
 /** "2026-11-26" -> "26 Nov 2026" for tight ticket fields. */
-function shortDate(date: string) {
+export function shortDate(date: string) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
   if (!d || Number.isNaN(d.getTime())) return date;
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -361,14 +361,14 @@ function cabinLabel(cabin?: string) {
 }
 
 /** "2026-11-26" -> "Thu, 26 Nov 2026"; anything else is printed as given. */
-function formatDate(date: string) {
+export function formatDate(date: string) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
   if (!d || Number.isNaN(d.getTime())) return date;
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** Built-in PDF fonts have no rupee glyph, so amounts print as "INR 6,890.58". */
-function inr(value: number) {
+export function inr(value: number) {
   return `INR ${formatInr(value)}`;
 }
 

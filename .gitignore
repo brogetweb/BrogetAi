@@ -11,3 +11,6 @@ build/
 *.pem
 *.jks
 *.keystore
+
+# BOS bus client secret (send by email, never commit)
+docs/ao-pay-handoff/bos-bus-client-secret.txt
