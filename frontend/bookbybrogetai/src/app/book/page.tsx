@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRequireAuth } from "@/components/chrome";
 import { Icon, type IconName } from "@/components/icons";
+import { MobileBar } from "@/components/mobile-bar";
 import { checkout, cityOf, demoPay, digitsPhone, inr, picked, quote, sectorOf, trips, type Order, type Quote, type Traveller } from "@/lib/api";
 import { payWithRazorpay } from "@/lib/razorpay";
 
@@ -125,11 +126,11 @@ function Booking({ user }: { user: Traveller }) {
             </Link>
             <h1 className="mt-1 text-2xl font-extrabold">Review and book</h1>
           </div>
-          <ol className="flex items-center gap-2 text-xs font-semibold sm:text-sm">
+          <ol className="flex max-w-full items-center gap-2 text-xs font-semibold sm:text-sm">
             {["Flight", "Travellers", "Payment"].map((label, i) => (
               <li key={label} className="flex items-center gap-2">
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${i + 1 < step ? "bg-emerald-500 text-white" : i + 1 === step ? "bg-brand text-white ring-4 ring-brand/15" : "bg-soft text-subtle"}`}>{i + 1 < step ? <Icon name="check" size={12} strokeWidth={3} /> : i + 1}</span>
-                <span className={i + 1 <= step ? "text-ink" : "text-subtle"}>{label}</span>
+                <span className={`${i + 1 === step ? "" : "hidden min-[380px]:inline"} ${i + 1 <= step ? "text-ink" : "text-subtle"}`}>{label}</span>
                 {i < 2 ? <span className={`h-px w-5 sm:w-10 ${i + 1 < step ? "bg-emerald-400" : "bg-line"}`} /> : null}
               </li>
             ))}
@@ -274,15 +275,15 @@ function Booking({ user }: { user: Traveller }) {
       </div>
 
       {phase !== "demo" ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold text-muted">Total for {adults} adult{adults > 1 ? "s" : ""}</p>
-              <p className="font-display text-xl font-extrabold">{price ? inr(price.total) : "…"}</p>
+        <MobileBar>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-muted">Total for {adults} adult{adults > 1 ? "s" : ""}</p>
+              <p className="truncate font-display text-xl font-extrabold">{price ? inr(price.total) : "…"}</p>
             </div>
-            <button type="submit" form="booking" disabled={busy || !price} className="btn-sun px-6 py-3">{busy ? "Opening…" : "Pay now"}</button>
+            <button type="submit" form="booking" disabled={busy || !price} className="btn-sun shrink-0 px-6 py-3">{busy ? "Opening…" : "Pay now"}</button>
           </div>
-        </div>
+        </MobileBar>
       ) : null}
     </div>
   );

@@ -41,3 +41,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 img, svg, video { max-width: 100%; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* iPhone Safari zooms the whole page when a field under 16px is tapped, which pushes the page
+   sideways and unpins the bottom pay bar. 16px on touch screens stops that zoom. */
+@media (max-width: 1023px), (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
