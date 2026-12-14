@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { BookAuthService } from './book-auth.service';
-import { BookChangePasswordDto, BookLoginDto, BookRegisterDto } from './dto/book-auth.dto';
+import { BookChangePasswordDto, BookLoginDto, BookRefreshDto, BookRegisterDto } from './dto/book-auth.dto';
 import { TravellerAccessPayload } from './book.types';
 import { TravellerTokenGuard } from './traveller-token.guard';
 
@@ -18,6 +18,12 @@ export class BookController {
   @HttpCode(200)
   login(@Body() body: BookLoginDto) {
     return this.auth.login(body);
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Body() body: BookRefreshDto) {
+    return this.auth.refresh(body.refreshToken);
   }
 
   @Get('me')

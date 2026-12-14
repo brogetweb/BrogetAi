@@ -1,6 +1,7 @@
 const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "/api/v1").replace(/\/+$/, "");
 const tokenKey = "bbb-token";
 const userKey = "bbb-user";
+const refreshKey = "bbb-refresh";
 const tripsKey = "bbb-trips";
 const pickKey = "bbb-pick";
 
@@ -73,14 +74,17 @@ export const session = {
     const raw = JSON.parse(localStorage.getItem(userKey) || "null") as RawTraveller | null;
     return raw ? toTraveller(raw) : null;
   }, null),
-  save: (token: string, user: Traveller) => safe(() => {
+  refreshToken: () => safe(() => localStorage.getItem(refreshKey) || "", ""),
+  save: (token: string, user: Traveller, refreshToken?: string) => safe(() => {
     localStorage.setItem(tokenKey, token);
     localStorage.setItem(userKey, JSON.stringify(user));
+    if (refreshToken) localStorage.setItem(refreshKey, refreshToken);
     window.dispatchEvent(new Event("bbb-auth"));
   }, undefined),
   clear: () => safe(() => {
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(userKey);
+    localStorage.removeItem(refreshKey);
     window.dispatchEvent(new Event("bbb-auth"));
   }, undefined),
 };
@@ -97,12 +101,43 @@ export const trips = {
 
 const TIMEOUT_MS = 25_000; // same as book-mobile
 
-export async function send(path: string, init: RequestInit & { auth?: boolean }) {
+let renewing: Promise<boolean> | null = null;
+
+/** Trades the saved refresh token for a new pair. Calls made at the same moment share one refresh. */
+function renewSession(): Promise<boolean> {
+  renewing ??= (async () => {
+    const refreshToken = session.refreshToken();
+    if (!refreshToken) return false;
+    try {
+      const res = await fetch(`${base}/book/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ refreshToken }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.ok) {
+        const body = (await res.json()) as AuthResponse;
+        session.save(body.accessToken, toTraveller(body.user), body.refreshToken);
+        return true;
+      }
+      // Another tab may have refreshed first and saved a newer token.
+      const now = session.refreshToken();
+      return Boolean(now) && now !== refreshToken;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+type SendInit = RequestInit & { auth?: boolean; timeoutMs?: number };
+
+export async function send(path: string, init: SendInit, retried = false): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   const token = session.token();
   if (init.auth && token) headers.Authorization = `Bearer ${token}`;
   try {
-    return await fetch(`${base}${path}`, { ...init, headers: { ...headers, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch(`${base}${path}`, { ...init, headers: { ...headers, ...(init.headers as Record<string, string>) }, signal: AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS) });
+    // The 15 minute login token ran out: renew it quietly and ask again, so nobody is logged out mid-booking.
+    if (res.status === 401 && init.auth && token && !retried && (await renewSession())) return send(path, init, true);
+    return res;
   } catch (error) {
     if (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) {
       throw new Error("Server timed out. Check internet and try again.");
@@ -111,7 +146,7 @@ export async function send(path: string, init: RequestInit & { auth?: boolean })
   }
 }
 
-export async function call<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
+export async function call<T>(path: string, init: SendInit = {}): Promise<T> {
   const res = await send(path, init);
   const body = await res.json().catch(() => ({}));
   if (res.status === 401 && init.auth) session.clear();
@@ -124,7 +159,7 @@ export async function call<T>(path: string, init: RequestInit & { auth?: boolean
 }
 
 type RawTraveller = Partial<Traveller> & { fullName?: string };
-type AuthResponse = { accessToken: string; user: RawTraveller };
+type AuthResponse = { accessToken: string; refreshToken?: string; user: RawTraveller };
 
 /** Backend sends `fullName` (same as book-mobile reads); the site uses `name`. */
 function toTraveller(u: RawTraveller): Traveller {
@@ -135,7 +170,7 @@ export async function register(input: { fullName: string; email: string; phone: 
   const body = { fullName: input.fullName, email: input.email, phone: digitsPhone(input.phone), password: input.password, city: input.city ?? "", gender: input.gender ?? "Male" };
   const res = await call<AuthResponse>("/book/auth/register", { method: "POST", body: JSON.stringify(body) });
   const user = toTraveller(res.user);
-  session.save(res.accessToken, user);
+  session.save(res.accessToken, user, res.refreshToken);
   return user;
 }
 
@@ -144,7 +179,7 @@ export async function login(emailOrPhone: string, password: string) {
   const normalized = /^\d/.test(key) || key.startsWith("+") ? digitsPhone(key) : key;
   const res = await call<AuthResponse>("/book/auth/login", { method: "POST", body: JSON.stringify({ emailOrPhone: normalized, password }) });
   const user = toTraveller(res.user);
-  session.save(res.accessToken, user);
+  session.save(res.accessToken, user, res.refreshToken);
   return user;
 }
 
@@ -173,7 +208,7 @@ export function localDay(offset = 0) {
   return new Date(Date.now() + 5.5 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 }
 
-type SearchResponse = { flights: Flight[]; mock: boolean };
+type SearchResponse = { flights: Flight[]; mock: boolean; pending?: boolean; fetchedAt?: string };
 type CachedSearch = { at: number; flights: Flight[] };
 
 const CACHE_PREFIX = "bb:search:";
@@ -206,6 +241,8 @@ function rememberFlights(input: SearchInput, flights: Flight[]) {
 }
 
 const inflight = new Map<string, Promise<SearchResponse>>();
+/** Total time a search keeps asking before it shows an error. */
+const SEARCH_GIVE_UP_MS = 150_000;
 
 /** Flight search. Two components asking for the same search at the same time share one request. */
 export function searchFlights(input: SearchInput): Promise<SearchResponse> {
@@ -219,17 +256,25 @@ export function searchFlights(input: SearchInput): Promise<SearchResponse> {
 
 async function runSearch(input: SearchInput): Promise<SearchResponse> {
   const body = JSON.stringify({ origin: input.origin, destination: input.destination, travelDate: input.travelDate, adults: input.adults, cabin: input.cabin, bookingType: 0 });
-  const guest = () => call<SearchResponse>("/book/flights/search/guest", { method: "POST", body });
+  // Always the guest search: fares are the same, and an expired login must never block a search.
+  // The server answers within ~15 s. If the airline system is still working it says `pending` and
+  // keeps going, so asking again a moment later picks up that same search.
+  const started = Date.now();
   let result: SearchResponse;
-  if (!session.token()) result = await guest();
-  else {
+  for (;;) {
     try {
-      result = await call<SearchResponse>("/book/flights/search", { method: "POST", auth: true, body });
+      result = await call<SearchResponse>("/book/flights/search/guest?poll=1", { method: "POST", body, timeoutMs: 30_000 });
     } catch (error) {
-      // Expired session: show fares anyway (same results as a guest search).
-      if ((error as { status?: number }).status !== 401) throw error;
-      result = await guest();
+      const status = (error as { status?: number }).status;
+      const retryable = !status || status === 502 || status === 503 || status === 504;
+      if (!retryable) throw error;
+      if (Date.now() - started > SEARCH_GIVE_UP_MS) throw new Error("Flights could not be loaded right now. Please try again in a minute.");
+      await new Promise((r) => setTimeout(r, 2_500));
+      continue;
     }
+    if (!result.pending) break;
+    if (Date.now() - started > SEARCH_GIVE_UP_MS) throw new Error("The airline system is slow right now. Please try again in a minute.");
+    await new Promise((r) => setTimeout(r, 1_500));
   }
   if (!result.mock) rememberFlights(input, result.flights);
   return result;

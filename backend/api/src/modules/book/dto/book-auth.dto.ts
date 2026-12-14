@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class BookRegisterDto {
   @IsString()
@@ -43,4 +43,11 @@ export class BookChangePasswordDto {
   @IsString()
   @MinLength(8)
   newPassword!: string;
+}
+
+export class BookRefreshDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(2000)
+  refreshToken!: string;
 }
