@@ -97,7 +97,7 @@ export function Header() {
         </div>
       </div>
       <AuthDrawer />
-      <nav aria-label="Main mobile" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-line/70 px-3 pb-2 pt-1 lg:hidden [&>a>span:last-child]:hidden">{navItems}</nav>
+      <nav aria-label="Main mobile" className="grid grid-cols-4 gap-0.5 border-t border-line/70 px-1.5 pb-2 pt-1 lg:hidden [&>a]:justify-center [&>a]:gap-1 [&>a]:px-1 [&>a]:whitespace-nowrap [&>a]:text-[13px] max-[359px]:[&>a>svg]:hidden [&>a>span:last-child]:hidden">{navItems}</nav>
     </header>
   );
 }

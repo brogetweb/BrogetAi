@@ -7,6 +7,7 @@ import { openAuth } from "@/components/auth-drawer";
 import { BusTestNotice, BusTimes } from "@/components/bus-bits";
 import { useTraveller } from "@/components/chrome";
 import { Icon } from "@/components/icons";
+import { MobileBar } from "@/components/mobile-bar";
 import { SeatLegend, SeatMap } from "@/components/seat-map";
 import { digitsPhone, inr, localDay } from "@/lib/api";
 import { MAX_SEATS, busQuery, confirmTestBooking, getSeatMap, holdSeats, niceDay, priceSeats, readBusQuery, verifyBusPayment, type BusOrder, type Passenger, type Seat, type SeatMap as SeatMapData, type Stop } from "@/lib/bus";
@@ -318,16 +319,16 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+      <MobileBar>
         {problem ? <div className="mb-3">{problem}</div> : null}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-muted">{seats.length ? `Seat${seats.length > 1 ? "s" : ""} ${draft.seats.join(", ")}` : "No seat picked"}</p>
-            <p className="font-display text-xl font-extrabold">{inr(price.total)}</p>
+            <p className="truncate font-display text-xl font-extrabold">{inr(price.total)}</p>
           </div>
           {actionButton("shrink-0 px-5 py-3")}
         </div>
-      </div>
+      </MobileBar>
     </div>
   );
 }
