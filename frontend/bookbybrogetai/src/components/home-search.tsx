@@ -10,10 +10,10 @@ type Product = "flights" | "hotels" | "bus";
 const tabs: { id: Product; label: string; soon?: boolean; icon: React.ReactNode }[] = [
   { id: "flights", label: "Flights", icon: <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /> },
   { id: "hotels", label: "Hotels", soon: true, icon: <path d="M3 21V7l9-4 9 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01M8 13h.01M16 13h.01" /> },
-  { id: "bus", label: "Bus", soon: true, icon: <path d="M6 17h12M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M5 11h14M7 20v-3M17 20v-3M8 14h.01M16 14h.01" /> },
+  { id: "bus", label: "Bus", icon: <path d="M6 17h12M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M5 11h14M7 20v-3M17 20v-3M8 14h.01M16 14h.01" /> },
 ];
 
-/** Product switcher on the home hero: Flights live, Hotels and Bus as previews. */
+/** Product switcher on the home hero: Flights and Bus live, Hotels as a preview. */
 export function HomeSearch() {
   const [tab, setTab] = useState<Product>("flights");
   return (

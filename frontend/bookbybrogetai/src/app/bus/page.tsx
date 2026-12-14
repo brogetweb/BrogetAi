@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BusResults } from "./results";
 
-export const metadata: Metadata = { title: "Bus tickets", description: "Search intercity buses and pick your seat on the map.", robots: { index: false } };
+export const metadata: Metadata = { title: "Bus tickets", description: "Search intercity buses and pick your seat on the map." };
 
 export default function BusPage() {
   return (
