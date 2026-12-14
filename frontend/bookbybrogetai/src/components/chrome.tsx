@@ -47,7 +47,7 @@ export function Header() {
   const links: [string, string, IconName, boolean][] = [
     ["/", "Flights", "plane", false],
     ["/hotels", "Hotels", "hotel", true],
-    ["/bus", "Bus", "bus", true],
+    ["/bus", "Bus", "bus", false],
     ["/trips", "My trips", "suitcase", false],
   ];
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/flights") || path.startsWith("/book") : path.startsWith(href));
@@ -114,7 +114,7 @@ export function Footer() {
           <p className="font-semibold text-white">Book</p>
           <Link href="/" className="block hover:text-white">Search flights</Link>
           <Link href="/hotels" className="block hover:text-white">Hotels (soon)</Link>
-          <Link href="/bus" className="block hover:text-white">Bus (soon)</Link>
+          <Link href="/bus" className="block hover:text-white">Bus tickets</Link>
           <Link href="/trips" className="block hover:text-white">My trips</Link>
           <Link href="/profile" className="block hover:text-white">My profile</Link>
         </div>
