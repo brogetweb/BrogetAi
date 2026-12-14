@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   Res,
   StreamableFile,
@@ -118,14 +119,14 @@ export class FlightsController {
   @Post('search')
   @HttpCode(200)
   @UseGuards(TravellerTokenGuard)
-  search(@Body() body: AirSearchDto) {
-    return this.flights.search(body);
+  search(@Body() body: AirSearchDto, @Query('poll') poll?: string) {
+    return poll === '1' ? this.flights.searchOrPending(body) : this.flights.search(body);
   }
 
   @Post('search/guest')
   @HttpCode(200)
-  searchGuest(@Body() body: AirSearchDto) {
-    return this.flights.search(body);
+  searchGuest(@Body() body: AirSearchDto, @Query('poll') poll?: string) {
+    return poll === '1' ? this.flights.searchOrPending(body) : this.flights.search(body);
   }
 
   @Post('ticket-pdf')

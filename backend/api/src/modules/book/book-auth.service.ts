@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Session, SessionDocument } from '../auth/schemas/session.schema';
 import { BookChangePasswordDto, BookLoginDto, BookRegisterDto } from './dto/book-auth.dto';
 import { PublicTraveller, TravellerAccessPayload } from './book.types';
@@ -109,6 +109,29 @@ export class BookAuthService {
       bookings: 0,
       createdAt: created instanceof Date ? created.toISOString() : new Date().toISOString(),
     };
+  }
+
+  /**
+   * Swaps a refresh token for a fresh pair, so a traveller is not logged out mid-booking when the
+   * 15 minute access token runs out. Each refresh token works once (the session is closed atomically).
+   */
+  async refresh(refreshToken: string) {
+    const fail = () => new UnauthorizedException('Your session has ended. Please log in again.');
+    let payload: { sub?: string; sid?: string; typ?: string };
+    try {
+      payload = await this.jwt.verifyAsync(refreshToken, { secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET') });
+    } catch {
+      throw fail();
+    }
+    if (payload.typ !== 'refresh' || !payload.sid || !payload.sub || !Types.ObjectId.isValid(payload.sid)) throw fail();
+    const session = await this.sessions.findOneAndUpdate(
+      { _id: payload.sid, role: 'traveller', refreshTokenHash: this.hash(refreshToken), revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } },
+      { $set: { revokedAt: new Date() } },
+    );
+    if (!session || session.userId.toString() !== payload.sub) throw fail();
+    const traveller = await this.travellers.findById(payload.sub);
+    if (!traveller || traveller.status !== 'active') throw fail();
+    return this.issue(traveller);
   }
 
   private async issue(traveller: TravellerDocument) {

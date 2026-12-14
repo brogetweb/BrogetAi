@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { FlightCard, FlightFilter, FlightList, FlightListHead, matchesQuery, useBookFlight } from "@/components/flight-card";
 import { SearchForm } from "@/components/search-form";
 import { cityOf, localDay, session, type SearchInput } from "@/lib/api";
@@ -77,6 +77,7 @@ function Results() {
       {error ? <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
 
       <div className="mt-5 space-y-3">
+        {flights === null ? <SlowNote key={`${search.origin}${search.destination}${search.travelDate}`} /> : null}
         {flights === null ? <FlightList>{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[66px] animate-pulse rounded-xl border border-line bg-soft/60" />)}</FlightList> : null}
         {flights && shown.length === 0 && !error ? (
           <p className="rounded-2xl border border-line bg-white p-10 text-center text-muted">{query ? `No flights match "${query}". Clear the search box to see all flights.` : "No flights for this search. Try another date."}</p>
@@ -89,5 +90,21 @@ function Results() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** After a few seconds of waiting, say that the airline system is still working, so nobody thinks it is stuck. */
+function SlowNote() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = [setTimeout(() => setStep(1), 6_000), setTimeout(() => setStep(2), 25_000)];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  if (!step) return null;
+  return (
+    <p role="status" className="flex items-center gap-3 rounded-xl border border-brand/15 bg-[#eef4ff] px-4 py-3 text-sm text-brand-dark">
+      <span aria-hidden className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />
+      {step === 1 ? "Getting live fares from the airlines…" : "The airline system is slow right now. Still searching, this can take up to a minute."}
+    </p>
   );
 }

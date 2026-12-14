@@ -49,11 +49,15 @@ export class BosFlightClient {
     }
   }
 
+  /**
+   * Search is read only, so a dropped or refused connection is retried (BOS often refuses the
+   * first connection and answers the next one). It may run long because callers cache the answer.
+   */
   async airSearch(body: Record<string, unknown>) {
-    return this.post('AirSearch', body);
+    return this.post('AirSearch', body, { timeoutMs: 90_000, connectRetries: 2 });
   }
 
-  async post(method: string, body: Record<string, unknown>) {
+  async post(method: string, body: Record<string, unknown>, options: { timeoutMs?: number; connectRetries?: number } = {}) {
     this.assertLiveConfigured();
     const url = `${this.baseUrl()}/${method}`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -71,19 +75,24 @@ export class BosFlightClient {
       headers['X-PUBLIC-KEY'] = compact;
     }
 
-    let response: Response;
-    let text: string;
-    try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(60000),
-      });
-      text = await response.text();
-    } catch (error) {
-      this.logger.warn(`BOS ${method} network error: ${error instanceof Error ? error.message : 'unknown'}`);
-      throw new BadGatewayException('Flight provider could not be reached.');
+    let response!: Response;
+    let text = '';
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(options.timeoutMs ?? 60000),
+        });
+        text = await response.text();
+        break;
+      } catch (error) {
+        const retry = attempt < (options.connectRetries ?? 0) && isConnectionError(error);
+        this.logger.warn(`BOS ${method} network error${retry ? ', retrying' : ''}: ${describe(error)}`);
+        if (!retry) throw new BadGatewayException('Flight provider could not be reached.');
+        await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+      }
     }
 
     if (response.status === 204 || !text.trim()) {
@@ -131,4 +140,19 @@ function readProviderMessage(value: unknown) {
   if (typeof row.message === 'string' && row.message.trim()) return row.message.trim();
   if (typeof row.description === 'string' && row.description.trim()) return row.description.trim();
   return '';
+}
+
+/** Connection refused, reset or dropped before an answer: safe to try again. A plain timeout is not retried. */
+function isConnectionError(error: unknown) {
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) return false;
+  const cause = (error as { cause?: { code?: string } })?.cause;
+  const code = cause?.code ?? '';
+  if (/^(UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EHOSTUNREACH|ENETUNREACH)$/.test(code)) return true;
+  return error instanceof Error && /fetch failed|terminated|other side closed|socket/i.test(error.message);
+}
+
+function describe(error: unknown) {
+  if (!(error instanceof Error)) return 'unknown';
+  const code = (error as { cause?: { code?: string } }).cause?.code;
+  return code ? `${error.message} (${code})` : error.message;
 }

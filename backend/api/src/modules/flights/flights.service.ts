@@ -10,11 +10,22 @@ type CacheEntry = { at: number; result?: SearchResult; pending?: Promise<SearchR
 
 /** Fares this young are served straight from memory. */
 const FRESH_MS = 5 * 60_000;
-/** Older fares (up to this age) are still shown instantly while a refresh runs in the background. */
-const STALE_MS = 30 * 60_000;
-const MAX_ENTRIES = 300;
-/** The home page route (DEL to BOM, tomorrow) is kept warm so the first visitor never waits on BOS. */
-const WARM_EVERY_MS = 4 * 60_000;
+/**
+ * Older fares (up to this age) are still shown instantly while a refresh runs in the background.
+ * BOS often takes over a minute or drops the connection, so a recent answer beats an error page.
+ * The fare is checked again when the booking is priced.
+ */
+const STALE_MS = 6 * 60 * 60_000;
+const MAX_ENTRIES = 400;
+/** How long a website search waits for BOS before answering "still searching" (the browser then asks again). */
+const POLL_WAIT_MS = 15_000;
+/** Busy routes are kept warm so most visitors never wait on BOS. */
+const WARM_EVERY_MS = 8 * 60_000;
+const WARM_ROUTES: [string, string][] = [
+  ['DEL', 'BOM'], ['BOM', 'DEL'], ['DEL', 'BLR'], ['BLR', 'DEL'], ['BOM', 'BLR'], ['BLR', 'BOM'],
+  ['DEL', 'HYD'], ['HYD', 'DEL'], ['BOM', 'GOI'], ['DEL', 'CCU'], ['BLR', 'HYD'], ['DEL', 'PNQ'],
+];
+const PENDING = Symbol('pending');
 
 @Injectable()
 export class FlightsService implements OnModuleInit, OnModuleDestroy {
@@ -26,20 +37,42 @@ export class FlightsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (this.bos.mockEnabled() || process.env.NODE_ENV === 'test') return;
-    const warm = () => {
-      for (const travelDate of [istDay(1), istDay(2)]) {
-        void this.search({ origin: 'DEL', destination: 'BOM', travelDate, adults: 1, cabin: '0' }, { refresh: true }).catch((error: unknown) =>
-          this.logger.warn(`Warm-up search failed: ${error instanceof Error ? error.message : String(error)}`),
-        );
+    let warming = false;
+    // One route at a time, so BOS is never hit with a burst.
+    const warm = async () => {
+      if (warming) return;
+      warming = true;
+      try {
+        const jobs = [...WARM_ROUTES.map(([origin, destination]) => ({ origin, destination, travelDate: istDay(1) })), { origin: 'DEL', destination: 'BOM', travelDate: istDay(2) }];
+        for (const job of jobs) {
+          await this.search({ ...job, adults: 1, cabin: '0' }, { refresh: true }).catch((error: unknown) =>
+            this.logger.warn(`Warm-up ${job.origin}-${job.destination} failed: ${error instanceof Error ? error.message : String(error)}`),
+          );
+        }
+      } finally {
+        warming = false;
       }
     };
-    setTimeout(warm, 3_000).unref();
-    this.warmTimer = setInterval(warm, WARM_EVERY_MS);
+    setTimeout(() => void warm(), 3_000).unref();
+    this.warmTimer = setInterval(() => void warm(), WARM_EVERY_MS);
     this.warmTimer.unref();
   }
 
   onModuleDestroy() {
     if (this.warmTimer) clearInterval(this.warmTimer);
+  }
+
+  /**
+   * Website search: answers within POLL_WAIT_MS. If BOS is still working it says `pending` and the
+   * search keeps running here, so the browser's next ask picks up the same answer.
+   */
+  async searchOrPending(input: AirSearchDto) {
+    const running = this.search(input);
+    let timer: NodeJS.Timeout | undefined;
+    const waited = await Promise.race([running, new Promise<typeof PENDING>((resolve) => (timer = setTimeout(() => resolve(PENDING), POLL_WAIT_MS)))]).finally(() => clearTimeout(timer));
+    if (waited !== PENDING) return waited;
+    running.catch(() => undefined);
+    return { pending: true, flights: [], count: 0, mock: this.bos.mockEnabled(), cached: false };
   }
 
   /** Cached AirSearch: fresh hits return at once, stale hits return at once and refresh in the background. */

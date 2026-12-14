@@ -44,32 +44,24 @@ export function Header() {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const links: [string, string, IconName, boolean][] = [
-    ["/", "Flights", "plane", false],
-    ["/hotels", "Hotels", "hotel", true],
-    ["/bus", "Bus", "bus", false],
-    ["/trips", "My trips", "suitcase", false],
-  ];
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/flights") || path.startsWith("/book") : path.startsWith(href));
-  const navItems = links.map(([href, label, icon, soon]) => (
-    <Link
-      key={href}
-      href={href}
-      aria-current={active(href) ? "page" : undefined}
-      className={`relative flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${active(href) ? "text-brand" : "text-muted hover:bg-soft hover:text-ink"}`}
-    >
-      <Icon name={icon} size={17} />
-      {label}
-      {soon ? <span className="hidden rounded-full bg-sun/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sun lg:inline">Soon</span> : null}
-      {active(href) ? <span aria-hidden className="absolute -bottom-[15px] left-3 right-3 h-[3px] rounded-full bg-brand" /> : null}
-    </Link>
-  ));
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3 px-4 sm:h-[68px] sm:gap-6">
+    <header className="sticky top-0 z-40 border-b border-line/80 bg-white/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3 px-4 sm:h-[70px] sm:gap-6">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">{navItems}</nav>
-        <div className="ml-auto flex items-center gap-2">
+        <nav aria-label="Main" className="mx-auto hidden items-center gap-1 rounded-2xl border border-line/70 bg-soft/70 p-1 lg:flex">
+          {NAV.map((item) => {
+            const on = active(item.href);
+            return (
+              <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined} className={`flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3.5 text-sm font-bold transition ${on ? `bg-white shadow-[0_6px_16px_-10px_rgba(11,22,48,.45)] ${item.text}` : "text-muted hover:bg-white/70 hover:text-ink"}`}>
+                <span className={`grid h-7 w-7 place-items-center rounded-lg transition ${on ? `${item.tint} ${item.text}` : "text-subtle"}`}><Icon name={item.icon} size={16} /></span>
+                {item.label}
+                {item.soon ? <span className="rounded-full bg-sun/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sun">Soon</span> : null}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
           {user ? (
             <div className="relative">
               <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-2 rounded-xl border border-line bg-white py-1 pl-1 pr-3 text-sm font-semibold hover:bg-soft">
@@ -97,36 +89,66 @@ export function Header() {
         </div>
       </div>
       <AuthDrawer />
-      <nav aria-label="Main mobile" className="grid grid-cols-4 gap-0.5 border-t border-line/70 px-1.5 pb-2 pt-1 lg:hidden [&>a]:justify-center [&>a]:gap-1 [&>a]:px-1 [&>a]:whitespace-nowrap [&>a]:text-[13px] max-[359px]:[&>a>svg]:hidden [&>a>span:last-child]:hidden">{navItems}</nav>
+      <nav aria-label="Main mobile" className="grid grid-cols-4 gap-1 px-3 pb-2.5 lg:hidden">
+        {NAV.map((item) => {
+          const on = active(item.href);
+          return (
+            <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11.5px] font-bold transition ${on ? `${item.tint} ${item.text}` : "text-muted active:bg-soft"}`}>
+              <Icon name={item.icon} size={19} />
+              <span className="whitespace-nowrap">{item.label}</span>
+              {item.soon ? <span aria-hidden className="absolute right-[18%] top-1 h-1.5 w-1.5 rounded-full bg-sun" /> : null}
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }
 
+/** Main sections. Each product has its own accent so it is easy to tell where you are. */
+const NAV: { href: string; label: string; icon: IconName; text: string; tint: string; soon?: boolean }[] = [
+  { href: "/", label: "Flights", icon: "plane", text: "text-brand", tint: "bg-[#eaf0ff]" },
+  { href: "/hotels", label: "Hotels", icon: "hotel", text: "text-[#7c3aed]", tint: "bg-[#f1eaff]", soon: true },
+  { href: "/bus", label: "Bus", icon: "bus", text: "text-[#059669]", tint: "bg-[#e6f7f0]" },
+  { href: "/trips", label: "My trips", icon: "suitcase", text: "text-[#c2410c]", tint: "bg-[#fff1e8]" },
+];
+
 export function Footer() {
+  const year = new Date().getFullYear();
   return (
     <footer className="mt-16 bg-ink text-white/60">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-[1.5fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 py-12 md:grid-cols-[1.6fr_1fr_1fr] md:px-4">
+        <div className="col-span-2 md:col-span-1">
           <Logo light />
-          <p className="mt-4 max-w-sm text-sm leading-6">Search flights for free. Create your profile once, then book in a few taps and keep every trip in one place.</p>
+          <p className="mt-4 max-w-sm text-sm leading-6">Flights, buses and soon hotels. Create your profile once, then book in a few taps and keep every trip in one place.</p>
+          <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/80">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1.5"><Icon name="shield" size={13} className="text-emerald-400" />Payments by Razorpay</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1.5"><Icon name="bolt" size={13} className="text-sky-400" />Instant e-tickets</span>
+          </div>
         </div>
-        <div className="space-y-2 text-sm">
-          <p className="font-semibold text-white">Book</p>
-          <Link href="/" className="block hover:text-white">Search flights</Link>
-          <Link href="/hotels" className="block hover:text-white">Hotels (soon)</Link>
-          <Link href="/bus" className="block hover:text-white">Bus tickets</Link>
-          <Link href="/trips" className="block hover:text-white">My trips</Link>
-          <Link href="/profile" className="block hover:text-white">My profile</Link>
-        </div>
-        <div className="space-y-2 text-sm">
-          <p className="font-semibold text-white">Company</p>
-          <a href="https://www.brogetai.com" className="block hover:text-white">Broget AI</a>
-          <a href="https://www.brogetai.com/terms" className="block hover:text-white">Terms</a>
-          <a href="https://www.brogetai.com/privacy" className="block hover:text-white">Privacy</a>
+        <FooterLinks title="Book" links={[["/", "Search flights"], ["/bus", "Bus tickets"], ["/hotels", "Hotels (soon)"], ["/trips", "My trips"], ["/profile", "My profile"]]} />
+        <FooterLinks title="Company" links={[["https://www.brogetai.com", "Broget AI"], ["https://www.brogetai.com/terms", "Terms"], ["https://www.brogetai.com/privacy", "Privacy"]]} />
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-5 py-5 text-xs sm:flex-row sm:justify-between md:px-4">
+          <p>© {year} Broget AI Private Limited</p>
+          <p className="text-white/40">Made in India</p>
         </div>
       </div>
-      <p className="border-t border-white/10 py-5 text-center text-xs">© {new Date().getFullYear()} Broget AI Private Limited</p>
     </footer>
+  );
+}
+
+function FooterLinks({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div className="text-sm">
+      <p className="font-display font-bold text-white">{title}</p>
+      <ul className="mt-3 space-y-2.5">
+        {links.map(([href, label]) => (
+          <li key={href}>{href.startsWith("http") ? <a href={href} className="transition hover:text-white">{label}</a> : <Link href={href} className="transition hover:text-white">{label}</Link>}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
