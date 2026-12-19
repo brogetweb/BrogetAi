@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { openAuth } from "@/components/auth-drawer";
-import { BusTestNotice, BusTimes } from "@/components/bus-bits";
+import { BusPhoto, BusTestNotice, BusTimes } from "@/components/bus-bits";
+import { CheckoutTop, ContactFields, Step, StepFooter, Steps, SummaryRow, TotalRow, changeStyle } from "@/components/checkout";
 import { useTraveller } from "@/components/chrome";
 import { Icon } from "@/components/icons";
 import { MobileBar } from "@/components/mobile-bar";
@@ -14,10 +15,11 @@ import { MAX_SEATS, busQuery, confirmTestBooking, getSeatMap, holdSeats, niceDay
 import { openRazorpay } from "@/lib/razorpay";
 
 type Person = { name: string; age: string; gender: "" | "male" | "female"; dob: string; idType: string; idNumber: string };
-type Draft = { seats: string[]; boarding: string; dropping: string; people: Record<string, Person>; mobile: string };
+type Draft = { seats: string[]; boarding: string; dropping: string; people: Record<string, Person>; mobile: string; atPassengers?: boolean };
 
 const blank: Person = { name: "", age: "", gender: "", dob: "", idType: "4", idNumber: "" };
-const steps = ["Seats", "Passengers", "Payment"];
+/** 0 seats, 1 boarding and drop, 2 passengers, 3 payment */
+type StepId = 0 | 1 | 2 | 3;
 
 export function BusBooking() {
   const params = useSearchParams();
@@ -46,8 +48,8 @@ export function BusBooking() {
     return (
       <div role="status" aria-label="Loading seats" className="mx-auto max-w-6xl px-4 py-8">
         <div className="h-8 w-64 animate-pulse rounded-lg bg-[#e9eef7]" />
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="h-[560px] animate-pulse rounded-2xl border border-line bg-white" />
+        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="h-[460px] animate-pulse rounded-2xl border border-line bg-white" />
           <div className="hidden h-72 animate-pulse rounded-2xl border border-line bg-white lg:block" />
         </div>
       </div>
@@ -94,13 +96,16 @@ function saveDraft(key: string, draft: Draft) {
 
 function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; searchId: string; busId: string; back: string; refresh: () => void }) {
   const router = useRouter();
-  const { user } = useTraveller();
+  const { user, ready } = useTraveller();
   const { bus } = map;
   const storeKey = draftKey(searchId, busId);
   const [draft, setDraft] = useState<Draft>(
     () => readDraft(storeKey, map) ?? { seats: [], boarding: bus.boarding.length === 1 ? bus.boarding[0].id : "", dropping: bus.dropping.length === 1 ? bus.dropping[0].id : "", people: {}, mobile: "" },
   );
-  const [step, setStep] = useState(0);
+  const hasStops = bus.boarding.length > 0 || bus.dropping.length > 0;
+  const stopsChosen = (d: Draft) => (!bus.boarding.length || bus.boarding.some((s) => s.id === d.boarding)) && (!bus.dropping.length || bus.dropping.some((s) => s.id === d.dropping));
+  // Coming back after log in continues at the passengers instead of starting over.
+  const [step, setStep] = useState<StepId>(() => (draft.seats.length && draft.atPassengers && stopsChosen(draft) ? 2 : 0));
   const [order, setOrder] = useState<BusOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; stale?: boolean } | null>(null);
@@ -115,9 +120,10 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
   const mobile = draft.mobile || digitsPhone(user?.phone ?? "");
   const signIn = () => openAuth("login", `${window.location.pathname}${window.location.search}`);
 
-  function go(next: number) {
+  function go(next: StepId) {
     setError(null);
     setStep(next);
+    setDraft((d) => ({ ...d, atPassengers: next === 2 }));
     window.scrollTo({ top: 0 });
   }
 
@@ -131,8 +137,15 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
   function toPassengers() {
     if (bus.boarding.length && !boarding) return setError({ text: "Choose a boarding point." });
     if (bus.dropping.length && !dropping) return setError({ text: "Choose a dropping point." });
-    if (!user) return signIn();
-    go(1);
+    go(2);
+    if (!user) signIn();
+  }
+
+  function next() {
+    if (step === 0) return hasStops ? go(1) : toPassengers();
+    if (step === 1) return toPassengers();
+    if (step === 2) return signIn();
+    if (order) void pay(order);
   }
 
   function person(seat: Seat, i: number): Person {
@@ -170,7 +183,7 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
     try {
       const held = await holdSeats({ searchId, busId, boardingId: draft.boarding || undefined, droppingId: draft.dropping || undefined, passengers, mobile, expectedFare: priceSeats(seats).fare });
       setOrder(held);
-      go(2);
+      go(3);
       if (held.razorpay) await pay(held);
     } catch (e) {
       const status = (e as { status?: number }).status;
@@ -207,12 +220,21 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
     }
   }
 
-  const label = step === 0 ? (seats.length ? "Continue" : "Pick a seat") : busy ? "Please wait…" : step === 1 ? "Hold seats" : order?.testBooking ? "Confirm test booking" : `Pay ${inr(price.total)}`;
+  const askLogin = step === 2 && ready && !user;
+  const label = busy
+    ? "Please wait…"
+    : step === 0
+      ? seats.length ? "Continue" : "Pick a seat"
+      : step === 1
+        ? "Continue"
+        : step === 2
+          ? askLogin ? "Log in to continue" : "Hold seats"
+          : order?.testBooking ? "Confirm test booking" : `Pay ${inr(price.total)}`;
   const actionButton = (extra: string) =>
-    step === 1 ? (
-      <button type="submit" form="bus-people" disabled={busy} className={`btn-sun ${extra}`}>{label}</button>
+    step === 2 && !askLogin ? (
+      <button type="submit" form="bus-people" disabled={busy || !user} className={`btn-sun ${extra}`}>{label}</button>
     ) : (
-      <button type="button" onClick={() => (step === 0 ? toPassengers() : order && void pay(order))} disabled={busy || !seats.length} className={`btn-sun ${extra}`}>{label}</button>
+      <button type="button" onClick={next} disabled={busy || !seats.length} className={`btn-sun ${extra}`}>{label}</button>
     );
   const problem = error ? (
     <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -220,102 +242,97 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
       {error.stale ? <button type="button" onClick={refresh} className="ml-2 underline underline-offset-2">Show seats again</button> : null}
     </div>
   ) : null;
+  const footer = (
+    <>
+      {problem ? <div className="hidden px-5 pb-4 lg:block">{problem}</div> : null}
+      <StepFooter note={seats.length ? <><b className="text-ink">{seatWord(draft.seats)}</b> · {inr(price.total)}</> : "Tap a free seat to select it"}>{actionButton("shrink-0 px-8 py-3")}</StepFooter>
+    </>
+  );
+  const stateOf = (id: StepId) => (id < step ? "done" : id === step ? "open" : "next");
+  // Once the seats are on hold the details can no longer be edited.
+  const change = (id: StepId, what: string) => (order ? null : <button type="button" onClick={() => go(id)} aria-label={`Change ${what}`} className={changeStyle}>Change</button>);
+  const shift = hasStops ? 0 : 1;
 
   return (
     <div className="pb-32 lg:pb-12">
-      <div className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <div className="min-w-0">
-            {step === 1 ? (
-              <button type="button" onClick={() => go(0)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand"><Icon name="arrow" size={15} className="rotate-180" /> Change seats</button>
-            ) : (
-              <Link href={back} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand"><Icon name="arrow" size={15} className="rotate-180" /> All buses</Link>
-            )}
-            <h1 className="mt-1 text-2xl font-extrabold">{map.from.name} to {map.to.name}</h1>
-            <p className="text-sm text-muted">{niceDay(map.date)}</p>
-          </div>
-          <ol className="flex items-center gap-2 text-xs font-semibold sm:text-sm">
-            {steps.map((name, i) => (
-              <li key={name} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2">
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${i < step ? "bg-emerald-600 text-white" : i === step ? "bg-brand text-white ring-4 ring-brand/15" : "bg-soft text-muted"}`}>{i < step ? <Icon name="check" size={12} strokeWidth={3} /> : i + 1}</span>
-                <span className={i <= step ? "text-ink" : "text-muted"}>{name}</span>
-                {i < 2 ? <span aria-hidden className={`h-px w-5 sm:w-10 ${i < step ? "bg-emerald-400" : "bg-line"}`} /> : null}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
+      <CheckoutTop back={back} backLabel="All buses" title={`${map.from.name} to ${map.to.name}`} detail={`${niceDay(map.date)} · ${bus.depart} · ${bus.operator}`} />
 
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 pt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-5">
+      <div className="mx-auto grid max-w-6xl gap-5 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-4">
           <BusTestNotice environment={map.environment} />
-          {step === 0 ? (
-            <>
-              <Panel title="Pick your seats" aside={<SeatLegend />}>
-                <SeatMap seats={map.seats} selected={draft.seats} onToggle={toggle} />
-              </Panel>
-              <div className="grid gap-5 md:grid-cols-2">
-                <StopList title="Boarding point" stops={bus.boarding} value={draft.boarding} onChange={(id) => { setError(null); setDraft((d) => ({ ...d, boarding: id })); }} />
-                <StopList title="Dropping point" stops={bus.dropping} value={draft.dropping} onChange={(id) => { setError(null); setDraft((d) => ({ ...d, dropping: id })); }} />
-              </div>
-              {bus.policy ? <CancelPolicy text={bus.policy} /> : null}
-            </>
-          ) : step === 1 ? (
-            <form id="bus-people" onSubmit={(e) => void hold(e)} noValidate className="space-y-5">
-              <Panel title="Passengers" hint="Enter names as on the government ID they will carry.">
-                <div className="-mx-5 -mb-5 divide-y divide-line border-t border-line">
-                  {seats.map((seat, i) => <PersonFields key={seat.number} seat={seat} person={person(seat, i)} need={map.need} lead={i === 0} onChange={(change) => { setError(null); setPerson(seat, i, change); }} />)}
+          <Steps>
+            <Step number={1} title="Select seats" state={stateOf(0)} summary={seatWord(draft.seats)} change={change(0, "seats")} aside={<SeatLegend />}>
+              <div className="px-4 pb-5 sm:px-5"><SeatMap seats={map.seats} selected={draft.seats} onToggle={toggle} /></div>
+              {footer}
+            </Step>
+            {hasStops ? (
+              <Step number={2} title="Boarding and drop" hint="Where you get on and where you get off." state={stateOf(1)} summary={[boarding, dropping].filter((s): s is Stop => Boolean(s)).map((s) => `${s.name}, ${s.time}`).join("  to  ")} change={change(1, "boarding and drop")}>
+                <div className="grid border-t border-line max-md:divide-y md:grid-cols-2 md:divide-x divide-line">
+                  <StopList title="Boarding point" stops={bus.boarding} value={draft.boarding} onChange={(id) => { setError(null); setDraft((d) => ({ ...d, boarding: id })); }} />
+                  <StopList title="Dropping point" stops={bus.dropping} value={draft.dropping} onChange={(id) => { setError(null); setDraft((d) => ({ ...d, dropping: id })); }} />
                 </div>
-              </Panel>
-              <Panel title="Contact" hint="The operator can call this number on the day of travel.">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="label">Mobile number
-                    <span className="relative block">
-                      <span className="pointer-events-none absolute left-3.5 top-1/2 mt-[3px] -translate-y-1/2 text-sm font-semibold text-muted">+91</span>
-                      <input value={mobile} onChange={(e) => setDraft((d) => ({ ...d, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) }))} inputMode="numeric" autoComplete="tel-national" className="field pl-12" />
-                    </span>
-                  </label>
-                  <label className="label">Email<input value={user?.email ?? ""} disabled className="field bg-soft text-muted" /></label>
+                {footer}
+              </Step>
+            ) : null}
+            <Step number={3 - shift} title="Passengers" hint={askLogin ? undefined : "Names as on the government ID they will carry."} state={stateOf(2)} summary={(order?.passengers ?? []).map((p) => p.name).join(", ")}>
+              {askLogin ? (
+                <p className="px-4 pb-5 text-sm text-muted sm:px-5">Log in or create a profile to add passengers. Your seats and stops stay selected.</p>
+              ) : (
+                <form id="bus-people" onSubmit={(e) => void hold(e)} noValidate className="divide-y divide-line border-t border-line">
+                  {seats.map((seat, i) => <PersonFields key={seat.number} seat={seat} person={person(seat, i)} need={map.need} lead={i === 0} onChange={(c) => { setError(null); setPerson(seat, i, c); }} />)}
+                  <div className="px-4 py-4 sm:px-5">
+                    <p className="mb-3 text-sm font-bold">Contact <span className="font-normal text-muted">for the ticket and the day of travel</span></p>
+                    <ContactFields phone={mobile} email={user?.email ?? ""} onPhone={(value) => setDraft((d) => ({ ...d, mobile: value }))} />
+                  </div>
+                </form>
+              )}
+              {footer}
+            </Step>
+            <Step number={4 - shift} title={step === 3 ? "Your seats are on hold" : "Payment"} state={stateOf(3)} aside={order?.holdUntil ? <HoldTimer until={order.holdUntil} /> : null}>
+              {order ? (
+                <div className="px-4 pb-5 sm:px-5">
+                  <p className="text-sm text-muted">{order.testBooking ? "This is a test booking. Confirm it to see the ticket. No money is taken." : "Pay now to confirm them. You pay securely through Razorpay with UPI, card, net banking or wallet."}</p>
+                  <ul className="mt-4 divide-y divide-line rounded-xl border border-line px-4">
+                    {order.passengers.map((p) => (
+                      <li key={p.seat} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                        <span className="min-w-0 truncate"><b>{p.title} {p.name}</b>, {p.age}</span>
+                        <span className="shrink-0 font-semibold">Seat {p.seat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {payNote ? <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{payNote}</p> : null}
                 </div>
-              </Panel>
-            </form>
-          ) : order ? (
-            <Panel title="Your seats are on hold" aside={order.holdUntil ? <HoldTimer until={order.holdUntil} /> : null}>
-              <p className="text-sm text-muted">{order.testBooking ? "This is a test booking. Confirm it to see the ticket. No money is taken." : "Pay now to confirm them. You pay securely through Razorpay with UPI, card, net banking or wallet."}</p>
-              <ul className="mt-5 divide-y divide-line border-y border-line">
-                {order.passengers.map((p) => (
-                  <li key={p.seat} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <span className="min-w-0 truncate"><b>{p.title} {p.name}</b>, {p.age}</span>
-                    <span className="shrink-0 font-semibold">Seat {p.seat}</span>
-                  </li>
-                ))}
-              </ul>
-              {payNote ? <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{payNote}</p> : null}
-            </Panel>
-          ) : null}
-          <div className="hidden lg:block">{problem}</div>
+              ) : null}
+              {footer}
+            </Step>
+          </Steps>
         </div>
 
-        <aside className="h-fit lg:sticky lg:top-24">
-          <section className="rounded-2xl border border-line bg-white p-5">
-            <h2 className="text-base font-extrabold">{bus.operator}</h2>
-            <p className="text-xs text-muted">{bus.type}</p>
+        <aside className="h-fit overflow-hidden rounded-2xl border border-line bg-white lg:sticky lg:top-24">
+          <div className="p-4">
+            <div className="flex items-center gap-3">
+              <BusPhoto bus={bus} sizes="64px" className="h-12 w-16 shrink-0 rounded-lg" />
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-extrabold leading-tight">{bus.operator}</h2>
+                <p className="mt-0.5 text-xs text-muted">{bus.type}</p>
+              </div>
+            </div>
             <div className="mt-4 pb-3"><BusTimes depart={bus.depart} arrive={bus.arrive} minutes={bus.durationMinutes} /></div>
-            <dl className="mt-3 space-y-2 border-t border-line pt-4 text-sm">
-              {boarding ? <Pair k="Board" v={`${boarding.name}, ${boarding.time}`} /> : null}
-              {dropping ? <Pair k="Drop" v={`${dropping.name}, ${dropping.time}`} /> : null}
-              <Pair k={seats.length > 1 ? "Seats" : "Seat"} v={draft.seats.join(", ") || "None yet"} />
+            <dl className="mt-2 space-y-2 border-t border-line pt-3 text-[13px]">
+              {boarding ? <SummaryRow k="Board" v={`${boarding.name}, ${boarding.time}`} /> : null}
+              {dropping ? <SummaryRow k="Drop" v={`${dropping.name}, ${dropping.time}`} /> : null}
+              <SummaryRow k={seats.length > 1 ? "Seats" : "Seat"} v={draft.seats.join(", ") || "None yet"} />
             </dl>
             {seats.length ? (
-              <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-                <Pair k="Bus fare" v={inr(price.fare)} />
-                <Pair k="Convenience fee" v={inr(price.fee)} />
-                <Pair k="GST" v={inr(price.gst)} />
-                <div className="flex items-end justify-between gap-3 border-t border-dashed border-line pt-3"><dt className="font-bold">Total</dt><dd className="font-display text-2xl font-extrabold">{inr(price.total)}</dd></div>
+              <dl className="mt-3 space-y-2 border-t border-line pt-3 text-[13px]">
+                <SummaryRow k="Bus fare" v={inr(price.fare)} />
+                <SummaryRow k="Convenience fee" v={inr(price.fee)} />
+                <SummaryRow k="GST" v={inr(price.gst)} />
+                <TotalRow v={inr(price.total)} />
               </dl>
             ) : null}
-            {actionButton("mt-5 hidden w-full py-3.5 text-base lg:flex")}
-          </section>
+          </div>
+          {bus.policy ? <CancelPolicy text={bus.policy} /> : null}
         </aside>
       </div>
 
@@ -323,7 +340,7 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
         {problem ? <div className="mb-3">{problem}</div> : null}
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-muted">{seats.length ? `Seat${seats.length > 1 ? "s" : ""} ${draft.seats.join(", ")}` : "No seat picked"}</p>
+            <p className="truncate text-xs font-semibold text-muted">{seatWord(draft.seats) || "No seat picked"}</p>
             <p className="truncate font-display text-xl font-extrabold">{inr(price.total)}</p>
           </div>
           {actionButton("shrink-0 px-5 py-3")}
@@ -333,10 +350,12 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
   );
 }
 
+const seatWord = (list: string[]) => (list.length ? `Seat${list.length > 1 ? "s" : ""} ${list.join(", ")}` : "");
+
 function PersonFields({ seat, person: p, need, lead, onChange }: { seat: Seat; person: Person; need: SeatMapData["need"]; lead: boolean; onChange: (change: Partial<Person>) => void }) {
   return (
-    <div role="group" aria-label={`Passenger for seat ${seat.number}`} className="px-5 py-5">
-      <p className="mb-3 text-sm font-bold">Seat {seat.number}{seat.ladies ? <span className="ml-2 rounded-full bg-pink-50 px-2 py-0.5 text-[11px] text-pink-800">For women</span> : null}</p>
+    <div role="group" aria-label={`Passenger for seat ${seat.number}`} className="px-4 py-4 sm:px-5">
+      <p className="mb-2.5 text-sm font-bold">Seat {seat.number}{seat.ladies ? <span className="ml-2 rounded-full bg-pink-50 px-2 py-0.5 text-[11px] text-pink-800">For women</span> : null}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-3 sm:grid-cols-[minmax(0,1fr)_84px_190px]">
         <label className="label">Full name<input value={p.name} onChange={(e) => onChange({ name: e.target.value })} autoComplete={lead ? "name" : "off"} maxLength={60} className="field" /></label>
         <label className="label">Age<input value={p.age} onChange={(e) => onChange({ age: e.target.value.replace(/\D/g, "").slice(0, 3) })} inputMode="numeric" className="field" /></label>
@@ -367,33 +386,18 @@ function PersonFields({ seat, person: p, need, lead, onChange }: { seat: Seat; p
   );
 }
 
-function Panel({ title, hint, aside, children }: { title: string; hint?: string; aside?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-line bg-white p-5">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-extrabold">{title}</h2>
-          {hint ? <p className="text-sm text-muted">{hint}</p> : null}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function StopList({ title, stops, value, onChange }: { title: string; stops: Stop[]; value: string; onChange: (id: string) => void }) {
   if (!stops.length) return null;
   return (
-    <div role="radiogroup" aria-label={title} className="min-w-0 rounded-2xl border border-line bg-white p-2">
-      <h2 className="px-3 pb-2 pt-3 text-lg font-extrabold">{title}</h2>
-      <div className="max-h-[320px] overflow-y-auto">
+    <div role="radiogroup" aria-label={title} className="min-w-0 p-2">
+      <h3 className="px-3 pb-1.5 pt-2 text-sm font-bold">{title}</h3>
+      <div className="max-h-[264px] overflow-y-auto">
         {stops.map((s) => (
-          <label key={s.id} className={`flex cursor-pointer items-start gap-3 rounded-xl px-3 py-3 transition ${value === s.id ? "bg-[#eaf0ff]" : "hover:bg-soft"}`}>
+          <label key={s.id} className={`flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 transition ${value === s.id ? "bg-[#eaf0ff]" : "hover:bg-soft"}`}>
             <input type="radio" name={title} checked={value === s.id} onChange={() => onChange(s.id)} className="mt-1 h-4 w-4 shrink-0 accent-brand" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold">{s.name}</span>
-              <span className="block text-xs text-muted">{[s.address === s.name ? "" : s.address, s.landmark].filter(Boolean).join(", ")}</span>
+              <span className="block text-xs text-muted">{[s.address === s.name ? "" : s.address, s.landmark].filter((t) => t && !/^n\/?a$/i.test(t.trim())).join(", ")}</span>
             </span>
             <span className="shrink-0 text-sm font-bold">{s.time}</span>
           </label>
@@ -406,9 +410,9 @@ function StopList({ title, stops, value, onChange }: { title: string; stops: Sto
 function CancelPolicy({ text }: { text: string }) {
   const rows = text.split(";").map((r) => r.trim()).filter(Boolean);
   return (
-    <details className="group rounded-2xl border border-line bg-white px-5 py-4">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-display font-extrabold [&::-webkit-details-marker]:hidden">Cancellation charges<Icon name="arrow" size={16} className="rotate-90 text-brand transition group-open:-rotate-90" /></summary>
-      <ul className="mt-3 space-y-1.5 text-sm text-muted">{rows.map((r) => <li key={r}>{r.replace(/\s+-\s+(\d+%)$/, ": $1 of the fare")}</li>)}</ul>
+    <details className="group border-t border-line bg-soft/60 px-4 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-bold [&::-webkit-details-marker]:hidden">Cancellation charges<Icon name="arrow" size={16} className="rotate-90 text-brand transition group-open:-rotate-90" /></summary>
+      <ul className="mt-2.5 space-y-1.5 text-[13px] text-muted">{rows.map((r) => <li key={r}>{r.replace(/\s+-\s+(\d+%)$/, ": $1 of the fare")}</li>)}</ul>
     </details>
   );
 }
@@ -421,13 +425,4 @@ function HoldTimer({ until }: { until: string }) {
   }, [until]);
   if (left === null) return null;
   return <span className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${left < 60 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-900"}`}>{left ? `Held for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Hold time is over"}</span>;
-}
-
-function Pair({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-muted">{k}</dt>
-      <dd className="min-w-0 text-right font-semibold">{v}</dd>
-    </div>
-  );
 }
