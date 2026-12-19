@@ -1,7 +1,7 @@
 import { BadGatewayException, BadRequestException, ConflictException, GoneException, Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { BosBusClient } from './bos-bus.client';
-import { POPULAR_BUS_CITIES } from './bus-cities';
+import { AVAILABLE_ROUTES, POPULAR_BUS_CITIES } from './bus-cities';
 import { toPaise, toRupees } from './bus-pricing';
 import { bosDate, indiaNow, readClock } from './bus-time';
 
@@ -45,6 +45,12 @@ const SEARCH_FRESH_MS = 3 * 60_000;
 /** A traveller can keep using a result page this long; the seat map itself is always read live. */
 const SEARCH_KEEP_MS = 30 * 60_000;
 const CITIES_FRESH_MS = 24 * 3_600_000;
+/** The "available now" list is checked again after this long, and only while people are visiting the bus page. */
+const AVAILABLE_FRESH_MS = 10 * 60_000;
+/** Routes are dropped before their search expires, so "Select seats" still works for someone reading the list. */
+const AVAILABLE_KEEP_MS = 20 * 60_000;
+/** A route without buses is left alone for an hour. */
+const EMPTY_ROUTE_MS = 60 * 60_000;
 
 /** Spellings people type that the BOS list does not have. */
 const ALSO: Record<string, string> = {
@@ -58,6 +64,10 @@ export class BusService {
   private citiesLoading: Promise<void> | null = null;
   private readonly searches = new Map<string, StoredSearch>();
   private readonly searching = new Map<string, Promise<StoredSearch>>();
+  private readonly available = new Map<string, StoredSearch>();
+  private readonly emptyRoutes = new Map<string, number>();
+  private availableAt = 0;
+  private availableRunning: Promise<void> | null = null;
 
   constructor(private readonly bos: BosBusClient) {}
 
@@ -90,6 +100,61 @@ export class BusService {
       .map((r) => r.city);
   }
 
+  /** Every bus we know is on sale now, by route. Answers at once; `checking` means more routes may follow. */
+  listAvailable() {
+    if (!this.availableRunning && Date.now() - this.availableAt > AVAILABLE_FRESH_MS) {
+      this.availableRunning = this.checkRoutes()
+        .catch((error: unknown) => this.logger.warn(`Available buses check failed: ${String(error)}`))
+        .finally(() => {
+          this.availableAt = Date.now();
+          this.availableRunning = null;
+        });
+    }
+    const today = indiaNow().date;
+    const routes = [...this.available.values()]
+      .filter((s) => Date.now() - s.at < AVAILABLE_KEEP_MS && s.date > today)
+      .sort((a, b) => b.offers.length - a.offers.length)
+      .map((s) => ({
+        searchId: s.id,
+        from: s.from,
+        to: s.to,
+        date: s.date,
+        // Stops and policy come with the seat map, so the list stays small.
+        buses: s.offers.map(({ id, operator, type, ac, sleeper, seater, depart, arrive, durationMinutes, seatsLeft, fromPrice }) => ({ id, operator, type, ac, sleeper, seater, depart, arrive, durationMinutes, seatsLeft, fromPrice })),
+      }));
+    return { environment: this.bos.environment(), checking: this.availableRunning !== null, routes };
+  }
+
+  /** Looks at each route for tomorrow, then the day after. Three at a time, so BOS is not flooded. */
+  private async checkRoutes() {
+    const today = Date.parse(indiaNow().date);
+    const dates = [1, 2].map((n) => new Date(today + n * 86_400_000).toISOString().slice(0, 10));
+    const queue = AVAILABLE_ROUTES.map(([from, to]) => [String(from), String(to)]);
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const [from, to] = next;
+        const route = `${from}|${to}`;
+        if (Date.now() - (this.emptyRoutes.get(route) ?? 0) < EMPTY_ROUTE_MS) continue;
+        let failed = false;
+        let found: StoredSearch | null = null;
+        for (const date of dates) {
+          const result = await this.runSearch(from, to, date, true).catch(() => null);
+          if (!result) failed = true;
+          else if (result.offers.length) {
+            found = result;
+            break;
+          }
+        }
+        if (found) this.available.set(route, found);
+        else if (!failed) {
+          this.available.delete(route);
+          this.emptyRoutes.set(route, Date.now());
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+
   async search(fromId: string, toId: string, date: string) {
     if (fromId === toId) throw new BadRequestException('Choose two different cities.');
     const today = indiaNow().date;
@@ -108,12 +173,12 @@ export class BusService {
     return { searchId: found.id, from: found.from, to: found.to, date, environment: this.bos.environment(), buses: found.offers };
   }
 
-  private async runSearch(fromId: string, toId: string, date: string) {
+  private async runSearch(fromId: string, toId: string, date: string, quiet = false) {
     const { byId } = await this.loadCities();
     const from = { id: fromId, name: byId.get(fromId) ?? '' };
     const to = { id: toId, name: byId.get(toId) ?? '' };
     if (!from.name || !to.name) throw new BadRequestException('Choose both cities from the list.');
-    const result = await this.bos.call('BusSearch', { from_City: fromId, to_City: toId, travelDate: bosDate(date) });
+    const result = await this.bos.call('BusSearch', { from_City: fromId, to_City: toId, travelDate: bosDate(date) }, 45_000, quiet);
     if (!result.ok && !(result.kind === 'rejected' && /no (bus|record|data|result|service|trip)|not (found|available)/i.test(result.message))) {
       throw new BadGatewayException('Buses could not be loaded right now. Please try again in a few minutes.');
     }
@@ -153,8 +218,8 @@ export class BusService {
     const seats = list(data.seatMap).map(readSeat).filter((s): s is BusSeat => s !== null);
     if (!seats.length) throw new ConflictException('Seats for this bus are not available any more. Please pick another bus.');
     const need: Row = data.required_PAX_Detail ?? {};
-    const freshBoarding = list(data.boardingDetails).map((s) => readStop(s, 'boarding'));
-    const freshDropping = list(data.droppingDetails).map((s) => readStop(s, 'dropping'));
+    const freshBoarding = readStops(data.boardingDetails, 'boarding');
+    const freshDropping = readStops(data.droppingDetails, 'dropping');
     return {
       seatMapKey: String(data.seatMap_Key ?? ''),
       view: {
@@ -167,10 +232,10 @@ export class BusService {
           // The seat map can answer with only the chosen stop, so the longer list wins.
           boarding: freshBoarding.length >= offer.boarding.length ? freshBoarding : offer.boarding,
           dropping: freshDropping.length >= offer.dropping.length ? freshDropping : offer.dropping,
-          dropRequired: offer.dropRequired || data.dropPoint_Mandatory === true,
+          dropRequired: offer.dropRequired || yes(data.dropPoint_Mandatory),
         },
         seats,
-        need: { dob: need.dob === true, idProof: need.iD_Proof === true },
+        need: { dob: yes(need.dob), idProof: yes(need.iD_Proof) },
       },
     };
   }
@@ -207,9 +272,31 @@ function list(value: unknown): Row[] {
 
 const text = (value: unknown) => (value == null ? '' : String(value).trim());
 
+/** BOS sends flags as text ("true"), not as booleans. */
+const yes = (value: unknown) => /^(true|1)$/i.test(text(value));
+
+/** The `ac` flag is "false" even on buses named "AC Seater", so the bus type counts too. */
+function isAc(raw: Row, type: string) {
+  if (/non[\s-]*a[./]?c\b/i.test(type)) return false;
+  return yes(raw.ac) || /\ba[./]?c\b/i.test(type);
+}
+
+/** Some operators send "name^time^id^address^landmark^contact^name" as the address. */
+function cleanAddress(value: string) {
+  return value.includes('^') ? (value.split('^')[3] ?? '').trim() : value;
+}
+
+/** A stop without an id cannot be booked: BOS answers "Boarding ID Param is Required". */
+function readStops(value: unknown, kind: 'boarding' | 'dropping') {
+  return list(value)
+    .map((s) => readStop(s, kind))
+    .filter((s) => s.id);
+}
+
 function readStop(raw: Row, kind: 'boarding' | 'dropping'): BusStop {
   const get = (name: string) => text(raw[`${kind}_${name}`]);
-  return { id: get('Id'), name: get('Name') || get('Address') || 'Stop', address: get('Address'), landmark: get('Landmark'), contact: get('Contact'), time: get('Time') };
+  const address = cleanAddress(get('Address'));
+  return { id: get('Id'), name: get('Name') || address || 'Stop', address, landmark: get('Landmark'), contact: get('Contact'), time: get('Time') };
 }
 
 function readOffer(raw: Row, id: string): BusOffer | null {
@@ -224,7 +311,7 @@ function readOffer(raw: Row, id: string): BusOffer | null {
     id,
     operator: text(raw.operator_Name) || 'Bus operator',
     type,
-    ac: raw.ac === true,
+    ac: isAc(raw, type),
     sleeper,
     seater: !sleeper || /seater|semi[\s-]*sleeper/i.test(type),
     depart: text(raw.departure_Time),
@@ -232,10 +319,10 @@ function readOffer(raw: Row, id: string): BusOffer | null {
     durationMinutes: depart < 0 || arrive < 0 ? 0 : (arrive - depart + 1440) % 1440,
     seatsLeft,
     fromPrice: toRupees(Math.min(...fares)),
-    boarding: list(raw.boardingDetails).map((s) => readStop(s, 'boarding')),
-    dropping: list(raw.droppingDetails).map((s) => readStop(s, 'dropping')),
-    dropRequired: raw.dropPoint_Mandatory === true,
-    mTicket: raw.mTicket === true,
+    boarding: readStops(raw.boardingDetails, 'boarding'),
+    dropping: readStops(raw.droppingDetails, 'dropping'),
+    dropRequired: yes(raw.dropPoint_Mandatory),
+    mTicket: yes(raw.mTicket),
     policy: text(raw.cancellationPolicy),
   };
 }
@@ -251,8 +338,8 @@ function readSeat(raw: Row): BusSeat | null {
     deck: Number(raw.zIndex) > 0 ? 'upper' : 'lower',
     length: Math.max(1, Number(raw.length) || 1),
     width: Math.max(1, Number(raw.width) || 1),
-    available: raw.bookable === true && price > 0,
-    ladies: raw.ladies_Seat === true,
+    available: yes(raw.bookable) && price > 0,
+    ladies: yes(raw.ladies_Seat),
     price,
   };
 }

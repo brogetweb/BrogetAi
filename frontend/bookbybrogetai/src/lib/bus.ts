@@ -20,6 +20,9 @@ export type Bus = {
   mTicket: boolean;
   policy: string;
 };
+export type BusSummary = Omit<Bus, "boarding" | "dropping" | "dropRequired" | "mTicket" | "policy">;
+export type AvailableRoute = { searchId: string; from: City; to: City; date: string; buses: BusSummary[] };
+export type AvailableBuses = { environment: Environment; checking: boolean; routes: AvailableRoute[] };
 export type Seat = { number: string; row: number; column: number; deck: "lower" | "upper"; length: number; width: number; available: boolean; ladies: boolean; price: number };
 /** Only "production" sells real tickets. Everything else is a test and takes no money. */
 export type Environment = "mock" | "uat" | "production";
@@ -67,6 +70,7 @@ export function findCities(text: string) {
 }
 
 export const searchBuses = (from: string, to: string, date: string) => post<BusSearch>("/search", { from, to, date });
+export const availableBuses = () => call<AvailableBuses>("/book/bus/available");
 export const getSeatMap = (searchId: string, busId: string) => post<SeatMap>("/seat-map", { searchId, busId });
 export const holdSeats = (body: { searchId: string; busId: string; boardingId?: string; droppingId?: string; passengers: Passenger[]; mobile: string; expectedFare: number }) => post<BusOrder>("/checkout", body, true);
 export const confirmTestBooking = (id: string) => post<BusOrder>(`${orderPath(id)}/confirm-test`, {}, true);

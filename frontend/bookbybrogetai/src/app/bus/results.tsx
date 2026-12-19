@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import busPhoto from "../../../public/images/bus.jpg";
-import { BusTestNotice, BusTimes } from "@/components/bus-bits";
+import { BusPhoto, BusTestNotice, BusTimes } from "@/components/bus-bits";
 import { BusSearchForm } from "@/components/bus-search-form";
 import { Icon, type IconName } from "@/components/icons";
 import { inr, localDay } from "@/lib/api";
-import { busQuery, clock, niceDay, readBusQuery, searchBuses, type Bus, type BusQuery, type BusSearch } from "@/lib/bus";
+import { availableBuses, busQuery, clock, niceDay, readBusQuery, searchBuses, type AvailableBuses, type Bus, type BusQuery, type BusSearch, type BusSummary } from "@/lib/bus";
 
 const popular: [string, string, string, string][] = [
   ["4", "Mumbai", "51", "Pune"],
@@ -52,6 +52,9 @@ const perks: [IconName, string, string][] = [
 ];
 
 function BusStart() {
+  const available = useAvailable();
+  const live = available?.environment === "production";
+  const nothing = available === null || (!available?.checking && available?.routes.length === 0);
   return (
     <div className="pb-12">
       <section className="relative isolate overflow-hidden bg-ink">
@@ -59,7 +62,7 @@ function BusStart() {
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-ink/30 via-ink/55 to-ink/90" />
         <div className="mx-auto max-w-6xl px-4 pb-36 pt-10 text-white sm:pb-32 sm:pt-16">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-xs font-bold backdrop-blur-sm">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Bus booking is live
+            <span className={`h-2 w-2 rounded-full ${live ? "bg-emerald-400" : "bg-amber-400"}`} /> {live ? "Bus booking is live" : "Preview: real tickets coming soon"}
           </p>
           <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">Bus tickets across India</h1>
           <p className="mt-3 max-w-xl text-white/80">Search buses between 18,000 cities and towns, compare operators, then pick your exact seat on the map.</p>
@@ -80,7 +83,9 @@ function BusStart() {
         ))}
       </ul>
 
-      <section className="mx-auto max-w-6xl px-4 pt-14">
+      {nothing ? null : <AvailableNow data={available} />}
+
+      <section className={`mx-auto max-w-6xl px-4 pt-14 ${nothing ? "" : "hidden"}`}>
         <h2 className="text-2xl font-extrabold sm:text-3xl">Popular routes</h2>
         <p className="mt-1 text-sm text-muted">Tap a route to see tomorrow&apos;s buses.</p>
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -102,6 +107,90 @@ function BusStart() {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** undefined while loading, null when it failed. Asks again while the server is still checking routes. */
+function useAvailable() {
+  const [data, setData] = useState<AvailableBuses | null | undefined>(undefined);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    let asked = 0;
+    const load = () =>
+      availableBuses().then(
+        (r) => {
+          if (!live) return;
+          asked += 1;
+          const more = r.checking && asked < 20;
+          setData({ ...r, checking: more });
+          if (more) timer = setTimeout(load, 2500);
+        },
+        () => live && setData((old) => old ?? null),
+      );
+    void load();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return data;
+}
+
+const FIRST_CARDS = 9;
+
+function AvailableNow({ data }: { data: AvailableBuses | undefined }) {
+  const [choice, setChoice] = useState("");
+  const [all, setAll] = useState(false);
+  const routes = data?.routes ?? [];
+  const keyOf = (r: { from: { id: string }; to: { id: string } }) => `${r.from.id}-${r.to.id}`;
+  const route = routes.find((r) => keyOf(r) === choice) ?? routes[0];
+  const buses = route ? (all ? route.buses : route.buses.slice(0, FIRST_CARDS)) : [];
+  return (
+    <section className="mx-auto max-w-6xl px-4 pt-14" aria-labelledby="available-now">
+      <h2 id="available-now" className="text-2xl font-extrabold sm:text-3xl">Buses available now</h2>
+      <p className="mt-1 text-sm text-muted">{route ? `${route.from.name} to ${route.to.name}, ${niceDay(route.date)}. Bus photos are for illustration.` : "Checking which buses have seats…"}</p>
+      {data && route ? <div className="mt-4 empty:hidden"><BusTestNotice environment={data.environment} /></div> : null}
+      {route ? (
+        <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+          {routes.map((r) => <Chip key={keyOf(r)} on={r === route} onClick={() => { setChoice(keyOf(r)); setAll(false); }}>{`${r.from.name} to ${r.to.name} (${r.buses.length})`}</Chip>)}
+        </div>
+      ) : null}
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {route
+          ? buses.map((b) => <li key={b.id}><BusCard bus={b} href={`/bus/book?${busQuery(route)}&search=${route.searchId}&bus=${b.id}`} /></li>)
+          : [0, 1, 2].map((i) => <li key={i} className="h-[330px] animate-pulse rounded-2xl border border-line bg-white" />)}
+      </ul>
+      {route && !all && route.buses.length > FIRST_CARDS ? (
+        <div className="mt-6 text-center"><button type="button" onClick={() => setAll(true)} className="btn-ghost">Show all {route.buses.length} buses</button></div>
+      ) : null}
+    </section>
+  );
+}
+
+function BusCard({ bus: b, href }: { bus: BusSummary; href: string }) {
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:border-brand/50 hover:shadow-[0_18px_36px_-22px_rgba(11,22,48,.5)]">
+      <div className="relative">
+        <BusPhoto bus={b} sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="aspect-[16/9]" />
+        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-ink">{b.ac ? "AC" : "Non AC"} · {b.sleeper ? (b.seater ? "Seater and sleeper" : "Sleeper") : "Seater"}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-extrabold">{b.operator}</h3>
+          <p className="truncate text-xs text-muted">{b.type}</p>
+        </div>
+        <BusTimes depart={b.depart} arrive={b.arrive} minutes={b.durationMinutes} />
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-3">
+          <div>
+            <p className="text-[11px] text-muted">from</p>
+            <p className="font-display text-xl font-extrabold leading-tight">{inr(b.fromPrice)}</p>
+            <p className={`text-xs font-semibold ${b.seatsLeft <= 8 ? "text-[#b4530f]" : "text-muted"}`}>{b.seatsLeft} seat{b.seatsLeft === 1 ? "" : "s"} left</p>
+          </div>
+          <Link href={href} prefetch={false} aria-label={`Select seats, ${b.operator}, ${b.depart}`} className="btn-primary px-4 py-2.5 text-sm">Select seats</Link>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -181,9 +270,12 @@ function BusRow({ bus: b, href }: { bus: Bus; href: string }) {
   const few = b.seatsLeft <= 8;
   return (
     <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-white px-4 py-4 transition hover:border-brand/50 hover:shadow-[0_14px_30px_-20px_rgba(11,22,48,.45)] md:grid-cols-[minmax(0,1.35fr)_minmax(0,1.45fr)_minmax(0,.9fr)_auto] md:gap-6 md:px-5">
-      <div className="min-w-0">
-        <h2 className="truncate text-base font-extrabold">{b.operator}</h2>
-        <p className="line-clamp-2 text-xs text-muted">{b.type}</p>
+      <div className="flex min-w-0 items-center gap-3">
+        <BusPhoto bus={b} sizes="96px" className="h-14 w-[76px] shrink-0 rounded-lg md:h-16 md:w-24" />
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-extrabold">{b.operator}</h2>
+          <p className="line-clamp-2 text-xs text-muted">{b.type}</p>
+        </div>
       </div>
       <div className="col-span-2 row-start-2 pb-2 md:col-span-1 md:row-start-auto md:pb-0"><BusTimes depart={b.depart} arrive={b.arrive} minutes={b.durationMinutes} /></div>
       <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">

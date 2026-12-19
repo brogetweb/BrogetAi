@@ -1,5 +1,27 @@
+import Image, { type StaticImageData } from "next/image";
 import { Icon } from "@/components/icons";
-import { clock, longTime, type Environment } from "@/lib/bus";
+import { clock, longTime, type BusSummary, type Environment } from "@/lib/bus";
+import night from "../../public/images/bus.jpg";
+import cabin from "../../public/images/buses/cabin.jpg";
+import coach from "../../public/images/buses/coach.jpg";
+import deck from "../../public/images/buses/double-deck.jpg";
+import dusk from "../../public/images/buses/dusk.jpg";
+
+/** The operator sends no pictures, so each bus gets a stock photo that suits its type. It stays the same on every page. */
+function photoFor(b: BusSummary): StaticImageData {
+  const pool = b.sleeper ? [deck, night] : b.ac ? [coach, night, cabin] : [cabin, dusk, coach];
+  let n = 0;
+  for (const c of `${b.operator}${b.type}${b.depart}`) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return pool[n % pool.length];
+}
+
+export function BusPhoto({ bus, sizes, className = "" }: { bus: BusSummary; sizes: string; className?: string }) {
+  return (
+    <div className={`relative overflow-hidden bg-soft ${className}`}>
+      <Image src={photoFor(bus)} alt="" fill sizes={sizes} placeholder="blur" className="object-cover" />
+    </div>
+  );
+}
 
 /** Shown until real tickets are on sale, so nobody plans a trip around a test. */
 export function BusTestNotice({ environment }: { environment: Environment }) {

@@ -66,7 +66,7 @@ export function BusSearchForm({ initial, compact = false }: { initial?: BusQuery
     <form onSubmit={submit} className={`relative rounded-2xl border border-line bg-line ${compact ? "z-20 shadow-[0_10px_30px_-22px_rgba(11,22,48,.4)]" : "shadow-[0_30px_60px_-28px_rgba(11,22,48,.45)]"}`}>
       <div className="grid grid-cols-2 gap-px lg:grid-cols-[1.35fr_1.35fr_1fr_auto]">
         <div className="relative col-span-2 grid sm:col-span-1">
-          <BusCityCell label="From" city={trip.from} onChange={(from) => setTrip((t) => ({ ...t, from }))} compact={compact} className={`rounded-tr-[15px] sm:rounded-tr-none lg:rounded-bl-[15px] ${compact ? "rounded-tl-[15px]" : ""}`} />
+          <BusCityCell label="From" city={trip.from} onChange={(from) => setTrip((t) => ({ ...t, from }))} compact={compact} className="rounded-tl-[15px] rounded-tr-[15px] sm:rounded-tr-none lg:rounded-bl-[15px]" />
           <button type="button" aria-label="Swap cities" onClick={() => setTrip((t) => ({ ...t, from: t.to, to: t.from }))} className="absolute -bottom-5 right-5 z-[2] grid h-10 w-10 place-items-center rounded-full border border-line bg-white text-brand shadow-sm transition hover:border-brand hover:bg-brand hover:text-white sm:-right-5 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rotate-90 sm:rotate-0"><path d="M4 8h15l-4-4M20 16H5l4 4" /></svg>
           </button>
