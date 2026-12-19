@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthDrawer, openAuth } from "@/components/auth-drawer";
 import { session, type Traveller } from "@/lib/api";
+import { setHomeTab, useHomeTab } from "@/lib/home-tab";
 import { Icon, type IconName } from "@/components/icons";
 
 export function useTraveller() {
@@ -44,7 +45,10 @@ export function Header() {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/flights") || path.startsWith("/book") : path.startsWith(href));
+  const homeTab = useHomeTab();
+  // On the home page the highlight follows the search tab that is open.
+  const here = path === "/" && homeTab !== "flights" ? `/${homeTab}` : path;
+  const active = (href: string) => (href === "/" ? here === "/" || here.startsWith("/flights") || here.startsWith("/book") : here.startsWith(href));
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3 px-4 sm:h-[70px] sm:gap-6">
@@ -53,7 +57,7 @@ export function Header() {
           {NAV.map((item) => {
             const on = active(item.href);
             return (
-              <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined} className={`flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3.5 text-sm font-bold transition ${on ? `bg-white shadow-[0_6px_16px_-10px_rgba(11,22,48,.45)] ${item.text}` : "text-muted hover:bg-white/70 hover:text-ink"}`}>
+              <Link key={item.href} href={item.href} onClick={() => item.href === "/" && setHomeTab("flights")} aria-current={on ? "page" : undefined} className={`flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3.5 text-sm font-bold transition ${on ? `bg-white shadow-[0_6px_16px_-10px_rgba(11,22,48,.45)] ${item.text}` : "text-muted hover:bg-white/70 hover:text-ink"}`}>
                 <span className={`grid h-7 w-7 place-items-center rounded-lg transition ${on ? `${item.tint} ${item.text}` : "text-subtle"}`}><Icon name={item.icon} size={16} /></span>
                 {item.label}
                 {item.soon ? <span className="rounded-full bg-sun/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sun">Soon</span> : null}
@@ -93,7 +97,7 @@ export function Header() {
         {NAV.map((item) => {
           const on = active(item.href);
           return (
-            <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11.5px] font-bold transition ${on ? `${item.tint} ${item.text}` : "text-muted active:bg-soft"}`}>
+            <Link key={item.href} href={item.href} onClick={() => item.href === "/" && setHomeTab("flights")} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11.5px] font-bold transition ${on ? `${item.tint} ${item.text}` : "text-muted active:bg-soft"}`}>
               <Icon name={item.icon} size={19} />
               <span className="whitespace-nowrap">{item.label}</span>
               {item.soon ? <span aria-hidden className="absolute right-[18%] top-1 h-1.5 w-1.5 rounded-full bg-sun" /> : null}

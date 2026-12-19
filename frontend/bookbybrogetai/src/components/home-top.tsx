@@ -1,0 +1,92 @@
+"use client";
+
+import Image, { type StaticImageData } from "next/image";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import busPhoto from "../../public/images/bus.jpg";
+import wingPhoto from "../../public/images/hero-wing.jpg";
+import hotelPhoto from "../../public/images/hotel.jpg";
+import { BusesNow } from "@/components/available-buses";
+import { HeroDeal } from "@/components/hero-deal";
+import { HomeFlights } from "@/components/home-flights";
+import { HomeSearch } from "@/components/home-search";
+import { SampleNotice, Stars } from "@/components/hotel-bits";
+import { Icon } from "@/components/icons";
+import { inr, localDay } from "@/lib/api";
+import { useHomeTab, type Product } from "@/lib/home-tab";
+import { searchHotels, stayFromParams, stayQuery, type Hotel } from "@/lib/hotels";
+
+const heroes: Record<Product, { photo: StaticImageData; focus: string; title: string; copy: string }> = {
+  flights: { photo: wingPhoto, focus: "object-[70%_40%]", title: "Fly anywhere in India at honest fares.", copy: "Compare every major airline in one search, pick the time that suits you and see the full price before you pay." },
+  hotels: { photo: hotelPhoto, focus: "object-center", title: "Find a stay that feels right.", copy: "Compare rooms, photos and prices in cities across India. Hotel booking opens soon." },
+  bus: { photo: busPhoto, focus: "object-center", title: "Bus tickets across India, seat by seat.", copy: "Search 18,000 cities and towns, compare operators and pick your exact seat on the map." },
+};
+
+/** Hero, search and list on the home page. Everything here follows the chosen tab. */
+export function HomeTop({ trust, flightsOnly }: { trust: ReactNode; flightsOnly: ReactNode }) {
+  const tab = useHomeTab();
+  const hero = heroes[tab];
+  return (
+    <>
+      <section className="relative isolate bg-ink text-white">
+        <Image key={tab} src={hero.photo} alt="" fill priority={tab === "flights"} loading={tab === "flights" ? undefined : "eager"} placeholder="blur" sizes="100vw" className={`-z-10 object-cover ${hero.focus}`} />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,18,44,.9)_0%,rgba(8,18,44,.68)_42%,rgba(8,18,44,.12)_78%)] max-sm:bg-[linear-gradient(180deg,rgba(8,18,44,.82),rgba(8,18,44,.6))]" />
+        <div className="mx-auto max-w-6xl px-4 pb-40 pt-14 sm:pb-28 md:pt-24 lg:pb-24">
+          <h1 className="max-w-3xl text-balance text-[42px] font-extrabold leading-[1.04] sm:text-6xl md:min-h-[2.08em] md:text-[68px]">{hero.title}</h1>
+          <p className="mt-5 max-w-lg text-base leading-7 text-white/85 md:text-lg">{hero.copy}</p>
+          <div className="mt-8 min-h-7">
+            {tab === "flights" ? <HeroDeal /> : (
+              <Link href={tab === "bus" ? "/bus" : "/hotels"} className="group inline-flex items-center gap-3 border-l-2 border-sun pl-4 text-sm font-medium text-white/85 hover:text-white sm:text-base">
+                {tab === "bus" ? "See all buses" : "See sample hotels"}<Icon name="arrow" size={18} className="transition group-hover:translate-x-1" />
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="relative z-10 mx-auto -mt-32 max-w-6xl px-4 sm:-mt-20 lg:-mt-16"><HomeSearch /></div>
+      {trust}
+      {tab === "flights" ? <><HomeFlights />{flightsOnly}</> : tab === "bus" ? <BusesNow /> : <HomeHotels />}
+    </>
+  );
+}
+
+function HomeHotels() {
+  const [stay] = useState(() => stayFromParams(new URLSearchParams(), localDay(0)));
+  const [hotels, setHotels] = useState<Hotel[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    searchHotels(stay).then((list) => live && setHotels(list), () => live && setHotels([]));
+    return () => {
+      live = false;
+    };
+  }, [stay]);
+  return (
+    <section className="mx-auto max-w-6xl px-4 pt-14">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-extrabold sm:text-3xl">Hotels in {stay.city}</h2>
+        <Link href={`/hotels?${stayQuery(stay)}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline">See all hotels <Icon name="arrow" size={15} /></Link>
+      </div>
+      <div className="mt-4"><SampleNotice /></div>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {hotels === null
+          ? [0, 1, 2].map((i) => <li key={i} className="h-[300px] animate-pulse rounded-2xl border border-line bg-white" />)
+          : hotels.slice(0, 6).map((h) => (
+              <li key={h.id}>
+                <Link href={`/hotels/${h.id}?${stayQuery(stay)}`} className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:border-brand/50 hover:shadow-[0_18px_36px_-22px_rgba(11,22,48,.5)]">
+                  <span className="relative block aspect-[16/9]"><Image src={h.photos[0]} alt="" fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover" /></span>
+                  <span className="flex flex-1 items-end justify-between gap-3 p-4">
+                    <span className="min-w-0 self-start">
+                      <Stars count={h.stars} />
+                      <span className="mt-1 block font-display font-extrabold">{h.name}</span>
+                      <span className="block text-xs text-muted">{h.area}, {h.city}</span>
+                    </span>
+                    <span className="shrink-0 text-right"><b className="block font-display text-xl font-extrabold">{inr(h.price)}</b><span className="text-xs text-muted">per night</span></span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+      </ul>
+    </section>
+  );
+}

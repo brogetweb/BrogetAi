@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { BusSearchForm } from "@/components/bus-search-form";
 import { HotelSearchForm } from "@/components/hotel-search-form";
 import { SearchForm } from "@/components/search-form";
-
-type Product = "flights" | "hotels" | "bus";
+import { setHomeTab, useHomeTab, type Product } from "@/lib/home-tab";
 
 const tabs: { id: Product; label: string; soon?: boolean; accent: string; icon: React.ReactNode }[] = [
   { id: "flights", label: "Flights", accent: "bg-[#eaf0ff] text-brand", icon: <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /> },
@@ -15,7 +13,7 @@ const tabs: { id: Product; label: string; soon?: boolean; accent: string; icon: 
 
 /** Product switcher on the home hero: Flights and Bus live, Hotels as a preview. */
 export function HomeSearch() {
-  const [tab, setTab] = useState<Product>("flights");
+  const tab = useHomeTab();
   return (
     <div>
       <div role="tablist" aria-label="What do you want to book?" className="no-scrollbar flex gap-1 overflow-x-auto">
@@ -27,7 +25,7 @@ export function HomeSearch() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setTab(t.id)}
+              onClick={() => setHomeTab(t.id)}
               className={`relative flex shrink-0 items-center gap-2 rounded-t-2xl py-2.5 pl-2.5 pr-4 text-sm font-bold transition sm:pr-6 ${active ? "bg-white text-ink" : "bg-ink/45 text-white/90 backdrop-blur-sm hover:bg-ink/60 hover:text-white"}`}
             >
               <span className={`grid h-8 w-8 place-items-center rounded-xl transition ${active ? t.accent : "bg-white/12"}`}>
@@ -39,19 +37,8 @@ export function HomeSearch() {
           );
         })}
       </div>
-      {tab === "flights" ? (
-        <div className="[&>form]:rounded-tl-none">
-          <SearchForm />
-        </div>
-      ) : tab === "hotels" ? (
-        <div className="[&>form]:rounded-tl-none">
-          <HotelSearchForm />
-        </div>
-      ) : (
-        <div className="[&>form]:rounded-tl-none">
-          <BusSearchForm />
-        </div>
-      )}
+      {/* Only the first tab touches the top-left corner of the form. */}
+      {tab === "flights" ? <div className="[&>form]:rounded-tl-none"><SearchForm /></div> : tab === "hotels" ? <HotelSearchForm /> : <BusSearchForm />}
     </div>
   );
 }
