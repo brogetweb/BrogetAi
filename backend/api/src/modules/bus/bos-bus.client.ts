@@ -60,7 +60,8 @@ export class BosBusClient {
     return Boolean(this.publicKey());
   }
 
-  async call(method: BusMethod, body: Record<string, unknown> = {}, timeoutMs = 45_000): Promise<BusResult> {
+  /** `quiet` skips the request log, for background checks that would only fill the disk. */
+  async call(method: BusMethod, body: Record<string, unknown> = {}, timeoutMs = 45_000, quiet = false): Promise<BusResult> {
     const request = {
       ...body,
       iP_Address: this.ipAddress(),
@@ -93,10 +94,10 @@ export class BosBusClient {
       await this.log({ url, request, httpStatus, error: text.slice(0, 500), ms: Date.now() - started });
       return { ok: false, kind: 'unknown', message: 'Bus provider returned an invalid answer. Please try again.' };
     }
-    await this.log({ url, request, httpStatus, response: json, ms: Date.now() - started });
+    if (!quiet) await this.log({ url, request, httpStatus, response: json, ms: Date.now() - started });
     if (httpStatus >= 500) return { ok: false, kind: 'unknown', message: `Bus provider error (${httpStatus}).` };
     const result = readResult(json);
-    if (!result.ok) this.logger.warn(`BOS ${method} refused: ${result.message}`);
+    if (!result.ok && !quiet) this.logger.warn(`BOS ${method} refused: ${result.message}`);
     return result;
   }
 

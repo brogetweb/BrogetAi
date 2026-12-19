@@ -28,6 +28,11 @@ export class BusController {
     return { cities: await this.buses.findCities(typeof q === 'string' ? q.slice(0, 40) : '') };
   }
 
+  @Get('available')
+  available() {
+    return this.buses.listAvailable();
+  }
+
   @Post('search')
   @HttpCode(200)
   search(@Body() body: BusSearchDto) {

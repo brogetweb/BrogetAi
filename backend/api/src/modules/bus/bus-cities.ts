@@ -1,3 +1,9 @@
+/** Routes checked for the "available now" list on the bus page (BOS has no API that lists routes with buses). */
+export const AVAILABLE_ROUTES: [number, number][] = [
+  [3, 5], [5, 3], [3, 7], [7, 3], [4, 51], [51, 4], [51, 102], [102, 51], [4, 102], [1097, 4], [4, 1097], [1097, 51],
+  [673, 51], [51, 673], [7, 6], [6, 7], [3, 6], [3, 12], [3, 58], [344, 241], [241, 344], [242, 4], [4, 49], [344, 1777],
+];
+
 /** Big cities with their real BOS city ids (from the live BusCityList, 11 Dec 2026). Shown before the visitor types. */
 export const POPULAR_BUS_CITIES: [number, string][] = [
   [4, 'Mumbai'],
