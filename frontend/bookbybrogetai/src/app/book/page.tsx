@@ -233,7 +233,7 @@ function Booking({ user }: { user: Traveller }) {
                 <TotalRow v={inr(price.total)} />
               </dl>
             ) : (
-              <div className="mt-3 h-28 animate-pulse rounded-xl bg-soft" />
+              <div className="mt-3 h-28 skeleton rounded-xl" />
             )}
           </div>
           <p className="flex items-center gap-2 border-t border-line bg-soft/60 px-4 py-3 text-xs text-muted"><Icon name="shield" size={14} className="shrink-0 text-emerald-600" />Secured by Razorpay. Taxes included.</p>

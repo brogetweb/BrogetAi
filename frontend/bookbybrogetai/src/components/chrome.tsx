@@ -29,9 +29,9 @@ export function useTraveller() {
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[linear-gradient(140deg,#3a74ff,#0ea5e9)] text-white shadow-[0_8px_18px_-8px_rgba(29,91,255,.8)]">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
+    <Link href="/" className="group flex items-center gap-2.5">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[linear-gradient(140deg,#3a74ff,#0ea5e9)] text-white shadow-[0_8px_18px_-8px_rgba(29,91,255,.8)] transition duration-300 group-hover:-rotate-6 group-hover:scale-105">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="transition duration-500 group-hover:-translate-y-px group-hover:translate-x-px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
       </span>
       <span className={`font-display text-base font-extrabold leading-none sm:text-lg ${light ? "text-white" : "text-ink"}`}>
         Book<span className="text-brand">by</span>Broget<span className={light ? "text-white/60" : "text-subtle"}> AI</span>
@@ -45,12 +45,19 @@ export function Header() {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const homeTab = useHomeTab();
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   // On the home page the highlight follows the search tab that is open.
   const here = path === "/" && homeTab !== "flights" ? `/${homeTab}` : path;
   const active = (href: string) => (href === "/" ? here === "/" || here.startsWith("/flights") || here.startsWith("/book") : here.startsWith(href));
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-white/90 backdrop-blur-xl">
+    <header className={`sticky top-0 z-40 border-b bg-white/90 backdrop-blur-xl transition-shadow duration-300 ${scrolled ? "border-line shadow-[0_10px_30px_-22px_rgba(11,22,48,.45)]" : "border-line/80"}`}>
       <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3 px-4 sm:h-[70px] sm:gap-6">
         <Logo />
         <nav aria-label="Main" className="mx-auto hidden items-center gap-1 rounded-2xl border border-line/70 bg-soft/70 p-1 lg:flex">
@@ -75,7 +82,7 @@ export function Header() {
               {open ? (
                 <>
                   <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={() => setOpen(false)} />
-                  <div className="card absolute right-0 z-10 mt-2 w-56 p-2">
+                  <div className="card pop absolute right-0 z-10 mt-2 w-56 p-2">
                     <p className="truncate px-3 pb-2 pt-1 text-xs text-subtle">{user.email}</p>
                     <Link href="/profile" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold hover:bg-soft">My profile</Link>
                     <Link href="/trips" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold hover:bg-soft">My trips</Link>

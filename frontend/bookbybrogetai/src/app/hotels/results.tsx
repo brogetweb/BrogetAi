@@ -79,7 +79,7 @@ export function HotelResults() {
 
         <div className="space-y-4">
           {result?.error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{result.error}</p> : null}
-          {hotels === null ? [0, 1, 2].map((i) => <div key={i} className="h-[210px] animate-pulse rounded-2xl border border-line bg-white" />) : null}
+          {hotels === null ? [0, 1, 2].map((i) => <div key={i} className="h-[210px] skeleton rounded-2xl" />) : null}
           {hotels && !shown.length && !result?.error ? (
             <div className="rounded-2xl border border-line bg-white p-10 text-center">
               <p className="font-bold">No hotels match these filters.</p>

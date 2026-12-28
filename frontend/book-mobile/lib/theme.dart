@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'motion.dart';
+
 const bookBlue = Color(0xFF0052CC);
 const bookBlueBright = Color(0xFF0066FF);
 const bookNavy = Color(0xFF0B1F3A);
@@ -40,8 +42,8 @@ ThemeData bookTheme() {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: ZoomPageTransitionsBuilder(),
-        TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+        TargetPlatform.android: BookPageTransitionsBuilder(),
+        TargetPlatform.iOS: BookPageTransitionsBuilder(),
       },
     ),
     appBarTheme: AppBarTheme(

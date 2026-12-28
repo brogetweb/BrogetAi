@@ -5,6 +5,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import { Model, Types } from 'mongoose';
+import { LoginLimiter } from '../auth/login-limiter';
 import { Session, SessionDocument } from '../auth/schemas/session.schema';
 import { BookChangePasswordDto, BookLoginDto, BookRegisterDto } from './dto/book-auth.dto';
 import { PublicTraveller, TravellerAccessPayload } from './book.types';
@@ -14,6 +15,8 @@ const mismatch = 'That email/phone or password does not match.';
 
 @Injectable()
 export class BookAuthService {
+  private readonly logins = new LoginLimiter();
+
   constructor(
     @InjectModel(Traveller.name) private readonly travellers: Model<TravellerDocument>,
     @InjectModel(Session.name) private readonly sessions: Model<SessionDocument>,
@@ -40,11 +43,17 @@ export class BookAuthService {
 
   async login(input: BookLoginDto) {
     const key = input.emailOrPhone.trim().toLowerCase();
+    const limitKey = `traveller:${key}`;
+    this.logins.assertAllowed(limitKey);
     const traveller = await this.travellers.findOne({
       $or: [{ email: key }, { phone: input.emailOrPhone.trim() }],
     });
     const matches = traveller ? await bcrypt.compare(input.password, traveller.passwordHash) : false;
-    if (!traveller || !matches) throw new UnauthorizedException(mismatch);
+    if (!traveller || !matches) {
+      this.logins.fail(limitKey);
+      throw new UnauthorizedException(mismatch);
+    }
+    this.logins.clear(limitKey);
     if (traveller.status !== 'active') throw new UnauthorizedException('This account is inactive.');
     return this.issue(traveller);
   }
@@ -91,6 +100,7 @@ export class BookAuthService {
   }
 
   async setStatusForAdmin(id: string, status: 'active' | 'inactive') {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Traveller not found.');
     const traveller = await this.travellers.findByIdAndUpdate(id, { status }, { new: true });
     if (!traveller) throw new NotFoundException('Traveller not found.');
     return this.presentAdmin(traveller);

@@ -170,7 +170,7 @@ function Results({ query }: { query: BusQuery }) {
         {error ? (
           <Message title="Buses could not be loaded" text={error}><button type="button" onClick={() => { setError(""); setAttempt((n) => n + 1); }} className="btn-primary mt-5">Try again</button></Message>
         ) : !data ? (
-          <div role="status" aria-label="Searching buses" className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-xl border border-line bg-white"><div className="m-5 h-4 w-40 rounded bg-soft" /><div className="mx-5 h-4 w-64 max-w-[70%] rounded bg-soft" /></div>)}</div>
+          <div role="status" aria-label="Searching buses" className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-[104px] skeleton rounded-xl"><div className="m-5 h-4 w-40 rounded bg-soft" /><div className="mx-5 h-4 w-64 max-w-[70%] rounded bg-soft" /></div>)}</div>
         ) : data.buses.length === 0 ? (
           <Message title="No buses on this day" text={`No operator is selling seats from ${from} to ${to} on this date. Try another date or a bigger city nearby.`} />
         ) : shown.length === 0 ? (

@@ -50,10 +50,11 @@ export function mockBusApi(method: BusMethod, request: Row): Row {
     case 'BusTempBooking':
       return tempBooking(request);
     case 'BusAddMoney':
-      return ok({ amount: 0, debitedAmount: 0, paymentID: 'DEMO' }, request);
+      return ok({ amount: 0, debitedAmount: 0, paymentID: `DEMO${randomBytes(3).toString('hex').toUpperCase()}` }, request);
     case 'BusTicketing': {
       const b = bookings.get(String(request.booking_RefNo));
       if (!b) return refuse('Demo booking not found. The server was restarted.', request);
+      if (!String(request.PaymentID ?? '').trim()) return refuse('PaymentID is required.', request);
       b.pnr = `DEMO${randomBytes(3).toString('hex').toUpperCase()}`;
       b.status = 'Confirmed';
       return ok({ booking_RefNo: request.booking_RefNo, supplier_Refno: b.pnr, transport_PNR: b.pnr }, request);

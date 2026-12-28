@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import { Model } from 'mongoose';
 import { Agent, AgentDocument } from '../agents/schemas/agent.schema';
 import { AccessPayload, PublicAdmin, PublicAgent, RefreshPayload } from './auth.types';
+import { LoginLimiter } from './login-limiter';
 import { Session, SessionDocument } from './schemas/session.schema';
 import { User, UserDocument } from './schemas/user.schema';
 
@@ -19,6 +20,7 @@ const PASSWORD_LOCK_MS = 15 * 60 * 1000;
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly passwordFailures = new Map<string, { count: number; until: number }>();
+  private readonly logins = new LoginLimiter();
 
   constructor(
     @InjectModel(User.name) private readonly users: Model<UserDocument>,
@@ -45,18 +47,30 @@ export class AuthService implements OnModuleInit {
   }
 
   async login(email: string, password: string) {
+    const key = `admin:${email}`;
+    this.logins.assertAllowed(key);
     const user = await this.users.findOne({ email });
     const matches = user ? await bcrypt.compare(password, user.passwordHash) : false;
-    if (!user || !matches || user.role !== 'super_admin') throw new UnauthorizedException(mismatch);
+    if (!user || !matches || user.role !== 'super_admin') {
+      this.logins.fail(key);
+      throw new UnauthorizedException(mismatch);
+    }
+    this.logins.clear(key);
     if (user.status !== 'active') throw new UnauthorizedException('This account is inactive.');
     await this.users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
     return this.issue({ id: user.id, email: user.email, role: 'super_admin' }, this.present(user));
   }
 
   async loginAgent(email: string, password: string) {
+    const key = `agent:${email}`;
+    this.logins.assertAllowed(key);
     const agent = await this.agents.findOne({ email });
     const matches = agent ? await bcrypt.compare(password, agent.passwordHash) : false;
-    if (!agent || !matches) throw new UnauthorizedException(mismatch);
+    if (!agent || !matches) {
+      this.logins.fail(key);
+      throw new UnauthorizedException(mismatch);
+    }
+    this.logins.clear(key);
     if (agent.status !== 'active') throw new UnauthorizedException('This agent account is blocked.');
     await this.agents.updateOne({ _id: agent._id }, { $set: { lastLoginAt: new Date() } });
     return this.issue({ id: agent.id, email: agent.email, role: 'agent' }, this.presentAgent(agent));

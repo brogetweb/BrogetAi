@@ -108,6 +108,7 @@ export class CreditService {
   }
 
   async download(id: string) {
+    if (!isValidObjectId(id)) throw new NotFoundException('That credit report is not on this desk.');
     const row = await this.reports.findById(id);
     if (!row) throw new NotFoundException('That credit report is not on this desk.');
     return this.fileFor(row);

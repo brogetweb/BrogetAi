@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'data.dart';
 import 'flight_results.dart';
 import 'menu_drawer.dart';
+import 'motion.dart';
+import 'shell.dart';
 import 'profile_store.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -133,7 +137,7 @@ class _BookHomePageState extends State<BookHomePage> {
             return ListView(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(layout.pagePad, 4, layout.pagePad, 12),
-              children: [
+              children: _staggered([
                 Row(
                   children: [
                     Builder(
@@ -161,58 +165,13 @@ class _BookHomePageState extends State<BookHomePage> {
                   style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: layout.titleSize, color: bookNavy, letterSpacing: -0.3, height: 1.05),
                 ),
                 Text(
-                  'Best flight deals in minutes',
+                  'Flights, buses and hotels in one app',
                   style: GoogleFonts.poppins(fontWeight: FontWeight.w500, fontSize: 11, color: bookMuted, height: 1.2),
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(layout.cardRadius), boxShadow: bookShadowBlue),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(layout.cardRadius),
-                    child: SizedBox(
-                      height: layout.bannerHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset('assets/images/banner_plane.jpg', fit: BoxFit.cover),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: [Color(0xF5003EB3), Color(0x550052CC)],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text('UP TO 25% OFF', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 8.5, letterSpacing: 0.4)),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Fly More Explore More', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15, height: 1.05)),
-                                    Text('Great deals around the world', style: GoogleFonts.poppins(color: Colors.white70, fontWeight: FontWeight.w500, fontSize: 10)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                const _ServiceRow(),
+                const SizedBox(height: 12),
+                _PromoCarousel(height: layout.bannerHeight + 18, radius: layout.cardRadius),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 28,
@@ -474,7 +433,7 @@ class _BookHomePageState extends State<BookHomePage> {
                     ],
                   ),
                 ),
-              ],
+              ]),
             );
           },
         ),
@@ -482,6 +441,11 @@ class _BookHomePageState extends State<BookHomePage> {
     );
   }
 
+  /// Lifts each home section in one after another on first open.
+  static List<Widget> _staggered(List<Widget> items) => [
+        for (var i = 0; i < items.length; i++)
+          items[i] is SizedBox ? items[i] : FadeSlideIn(delay: FadeSlideIn.stagger(i, stepMs: 35, maxSteps: 14), offset: 14, child: items[i]),
+      ];
 }
 
 class _OfferChip extends StatelessWidget {
@@ -554,3 +518,201 @@ class _CircleBtn extends StatelessWidget {
   }
 }
 
+
+
+/// Three big tiles at the top, like the service grid on leading Indian travel apps.
+class _ServiceRow extends StatelessWidget {
+  const _ServiceRow();
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (Icons.flight_takeoff_rounded, 'Flights', 'Live fares', [Color(0xFF0066FF), Color(0xFF0B3D91)], 0),
+      (Icons.directions_bus_rounded, 'Buses', 'Pick seats', [Color(0xFFF97316), Color(0xFFE11D48)], 1),
+      (Icons.hotel_rounded, 'Hotels', 'Preview', [Color(0xFFE11D48), Color(0xFF9333EA)], 2),
+    ];
+    return Row(
+      children: [
+        for (final (icon, title, note, colors, tab) in items)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: tab == 2 ? 0 : 8),
+              child: Pressable(
+                onTap: () {
+                  if (tab == 1) BookShell.openBuses();
+                  if (tab == 2) BookShell.openHotels();
+                },
+                child: Container(
+                  height: 92,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [BoxShadow(color: colors.first.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6))],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      Positioned(right: -18, bottom: -18, child: Icon(icon, size: 74, color: Colors.white.withValues(alpha: 0.14))),
+                      Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(10)),
+                              child: Icon(icon, color: Colors.white, size: 18),
+                            ),
+                            const Spacer(),
+                            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14, height: 1.1)),
+                            Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600, fontSize: 9.5)),
+                          ],
+                        ),
+                      ),
+                      if (tab == 0)
+                        Positioned(
+                          top: 9,
+                          right: 9,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                            child: Text('HERE', style: GoogleFonts.poppins(color: const Color(0xFF0B3D91), fontWeight: FontWeight.w800, fontSize: 8)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Auto-sliding promo banners with a slight parallax on the photo.
+class _PromoCarousel extends StatefulWidget {
+  const _PromoCarousel({required this.height, required this.radius});
+  final double height;
+  final double radius;
+
+  @override
+  State<_PromoCarousel> createState() => _PromoCarouselState();
+}
+
+class _PromoCarouselState extends State<_PromoCarousel> {
+  final _pages = PageController(viewportFraction: 0.92);
+  var index = 0;
+  Timer? _timer;
+
+  static const slides = [
+    ('assets/images/banner_plane.jpg', 'UP TO 25% OFF', 'Fly more, explore more', 'Great fares on flights across India', [Color(0xF5003EB3), Color(0x550052CC)], 0),
+    ('assets/images/banner_bus.jpg', 'NEW', 'Bus tickets are here', 'Choose your seat and boarding point', [Color(0xF5C2410C), Color(0x55F97316)], 1),
+    ('assets/images/banner_hotel.jpg', 'PREVIEW', 'Find your perfect stay', 'Resorts, city hotels and hill stays', [Color(0xF5BE123C), Color(0x559333EA)], 2),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_pages.hasClients) return;
+      final next = (index + 1) % slides.length;
+      _pages.animateToPage(next, duration: const Duration(milliseconds: 650), curve: Curves.easeInOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: widget.height,
+          child: PageView.builder(
+            controller: _pages,
+            padEnds: false,
+            itemCount: slides.length,
+            onPageChanged: (i) => setState(() => index = i),
+            itemBuilder: (context, i) {
+              final (image, tag, title, sub, colors, tab) = slides[i];
+              return AnimatedBuilder(
+                animation: _pages,
+                builder: (context, child) {
+                  final page = _pages.hasClients && _pages.position.haveDimensions ? (_pages.page ?? 0) : 0.0;
+                  final delta = (page - i).clamp(-1.0, 1.0);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Transform.scale(
+                      scale: 1 - delta.abs() * 0.05,
+                      child: Pressable(
+                        scale: 0.98,
+                        onTap: () {
+                          if (tab == 1) BookShell.openBuses();
+                          if (tab == 2) BookShell.openHotels();
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), boxShadow: [BoxShadow(color: colors.first.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 8))]),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Transform.translate(offset: Offset(delta * 40, 0), child: Transform.scale(scale: 1.15, child: Image.asset(image, fit: BoxFit.cover))),
+                              DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: colors))),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white30)),
+                                      child: Text(tag, style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 9, letterSpacing: 0.5)),
+                                    ),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17, height: 1.1)),
+                                        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(color: Colors.white70, fontWeight: FontWeight.w500, fontSize: 10.5)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < slides.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == index ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(color: i == index ? bookBlueBright : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

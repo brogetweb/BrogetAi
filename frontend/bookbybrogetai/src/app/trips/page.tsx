@@ -167,7 +167,7 @@ function Trips() {
         {error ? <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
 
         {!ready ? (
-          <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl border border-line bg-soft/60" />)}</div>
+          <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-36 skeleton rounded-2xl" />)}</div>
         ) : shown.length === 0 ? (
           <Empty tab={tab} />
         ) : tab === "upcoming" ? (

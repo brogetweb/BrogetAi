@@ -47,10 +47,10 @@ export function BusBooking() {
   if (loaded?.key !== key) {
     return (
       <div role="status" aria-label="Loading seats" className="mx-auto max-w-6xl px-4 py-8">
-        <div className="h-8 w-64 animate-pulse rounded-lg bg-[#e9eef7]" />
+        <div className="h-8 w-64 skeleton rounded-lg" />
         <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="h-[460px] animate-pulse rounded-2xl border border-line bg-white" />
-          <div className="hidden h-72 animate-pulse rounded-2xl border border-line bg-white lg:block" />
+          <div className="h-[460px] skeleton rounded-2xl" />
+          <div className="hidden h-72 skeleton rounded-2xl lg:block" />
         </div>
       </div>
     );

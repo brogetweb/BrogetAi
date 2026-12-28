@@ -78,14 +78,14 @@ function Results() {
 
       <div className="mt-5 space-y-3">
         {flights === null ? <SlowNote key={`${search.origin}${search.destination}${search.travelDate}`} /> : null}
-        {flights === null ? <FlightList>{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[66px] animate-pulse rounded-xl border border-line bg-soft/60" />)}</FlightList> : null}
+        {flights === null ? <FlightList>{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[66px] skeleton rounded-xl" />)}</FlightList> : null}
         {flights && shown.length === 0 && !error ? (
           <p className="rounded-2xl border border-line bg-white p-10 text-center text-muted">{query ? `No flights match "${query}". Clear the search box to see all flights.` : "No flights for this search. Try another date."}</p>
         ) : null}
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} lowest={f.price === minPrice} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => <FlightCard key={f.id + i} index={i} flight={f} lowest={f.price === minPrice} onBook={() => book(f, search)} />)}
           </FlightList>
         ) : null}
       </div>

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'bookings_page.dart';
+import 'bus_search.dart';
 import 'home.dart';
+import 'hotel_search.dart';
 import 'login.dart';
 import 'profile.dart';
 import 'profile_store.dart';
@@ -69,30 +72,59 @@ class _BookShellState extends State<BookShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const BookHomePage(),
-      const _ComingSoonPage(
-        title: 'Buses',
-        icon: Icons.directions_bus_rounded,
-        color: bookBus,
-        wash: Color(0xFFFFF1E8),
-        message: 'Bus booking is coming soon. Flights are live for now.',
-      ),
-      const _ComingSoonPage(
-        title: 'Hotels',
-        icon: Icons.hotel_rounded,
-        color: bookHotel,
-        wash: Color(0xFFFFE4E6),
-        message: 'Hotel booking is coming soon. Flights are live for now.',
-      ),
-      const _ProfileTab(),
+    const pages = [
+      BookHomePage(),
+      BusSearchPage(),
+      HotelSearchPage(),
+      _ProfileTab(),
     ];
 
     return Scaffold(
-      body: IndexedStack(index: tab, children: pages),
+      body: Stack(
+        children: [
+          for (var i = 0; i < pages.length; i++) _TabLayer(active: i == tab, child: pages[i]),
+        ],
+      ),
       bottomNavigationBar: _BottomBar(
         index: tab,
-        onChanged: (value) => setState(() => tab = value),
+        onChanged: (value) {
+          if (value != tab) HapticFeedback.selectionClick();
+          setState(() => tab = value);
+        },
+      ),
+    );
+  }
+}
+
+/// Keeps every tab alive (like IndexedStack) but cross-fades with a small lift when switching.
+class _TabLayer extends StatelessWidget {
+  const _TabLayer({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !active,
+      child: TickerMode(
+        enabled: active,
+        child: AnimatedOpacity(
+          opacity: active ? 1 : 0,
+          duration: Duration(milliseconds: active ? 320 : 160),
+          curve: Curves.easeOutCubic,
+          child: AnimatedSlide(
+            offset: active ? Offset.zero : const Offset(0, 0.025),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            child: AnimatedScale(
+              scale: active ? 1 : 0.985,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              child: child,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -246,68 +278,6 @@ class _NavItem extends StatelessWidget {
                   fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                   color: active ? color : const Color(0xFF94A3B8),
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ComingSoonPage extends StatelessWidget {
-  const _ComingSoonPage({
-    required this.title,
-    required this.icon,
-    required this.color,
-    required this.wash,
-    required this.message,
-  });
-
-  final String title;
-  final IconData icon;
-  final Color color;
-  final Color wash;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bookWash,
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(color: wash, borderRadius: BorderRadius.circular(18)),
-                child: Icon(icon, color: color, size: 30),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Coming Soon',
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 18, color: bookNavy),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w500, fontSize: 12.5, color: bookMuted, height: 1.35),
-              ),
-              const SizedBox(height: 14),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: bookBlueBright,
-                  side: const BorderSide(color: Color(0xFFB7D0FF)),
-                  minimumSize: const Size(160, 42),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-                ),
-                onPressed: BookShell.openHome,
-                child: Text('Back to Home', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
               ),
             ],
           ),

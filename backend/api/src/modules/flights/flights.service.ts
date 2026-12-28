@@ -93,6 +93,27 @@ export class FlightsService implements OnModuleInit, OnModuleDestroy {
     return this.load(key, input);
   }
 
+  /**
+   * Per-person fares this server showed for one flight in a recent search. Checkout prices only from
+   * these, never from the amount the browser or app sends. Empty when the search is no longer in memory.
+   */
+  knownFares(flight: { id: string; fromCode: string; toCode: string; flightCode: string; date: string }): number[] {
+    const code = flight.flightCode.replace(/\s+/g, '').toUpperCase();
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(flight.date) ? flight.date : '';
+    const fares = new Set<number>();
+    for (const entry of this.cache.values()) {
+      const result = entry.result;
+      if (!result || result.origin !== flight.fromCode.toUpperCase() || result.destination !== flight.toCode.toUpperCase()) continue;
+      if (isoDate && result.travelDate !== isoDate) continue;
+      for (const row of result.flights) {
+        if (row.id !== flight.id) continue;
+        if (code && `${row.airlineCode}${row.flightNumber}`.replace(/\s+/g, '').toUpperCase() !== code) continue;
+        for (const value of [row.price, ...row.fares.map((fare) => fare.total)]) if (value > 0) fares.add(value);
+      }
+    }
+    return [...fares];
+  }
+
   private load(key: string, input: AirSearchDto): Promise<SearchResult> {
     const previous = this.cache.get(key);
     const pending = this.fetchSearch(input)

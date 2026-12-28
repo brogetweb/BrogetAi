@@ -58,14 +58,14 @@ export function HomeFlights() {
 
       {error ? <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
       <div className="mt-6">
-        {flights === null ? <FlightList>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[74px] animate-pulse rounded-xl border border-line bg-white" />)}</FlightList> : null}
+        {flights === null ? <FlightList>{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-[74px] skeleton rounded-xl" />)}</FlightList> : null}
         {flights && matched.length === 0 && !error ? (
           <p className="rounded-2xl border border-line bg-white p-8 text-center text-muted">{query ? `No flights match "${query}".` : "No flights found for this date. Try another day."}</p>
         ) : null}
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} flight={f} lowest={f.price === sorted[0].price} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => <FlightCard key={f.id + i} index={i} flight={f} lowest={f.price === sorted[0].price} onBook={() => book(f, search)} />)}
           </FlightList>
         ) : null}
       </div>

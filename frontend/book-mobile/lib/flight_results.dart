@@ -7,6 +7,7 @@ import 'data.dart';
 import 'flight_detail.dart';
 import 'responsive.dart';
 import 'theme.dart';
+import 'travel_ui.dart';
 
 class FlightResultsPage extends StatefulWidget {
   const FlightResultsPage({required this.from, required this.to, required this.date, required this.travellers, required this.cabin, super.key});
@@ -65,7 +66,7 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
         loading = false;
         live = false;
         error = e.toString();
-        rows = mockFlights(from: codeOf(widget.from), to: codeOf(widget.to));
+        rows = const [];
       });
     }
   }
@@ -116,13 +117,13 @@ class _FlightResultsPageState extends State<FlightResultsPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : visible.isEmpty
                     ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            error ?? 'No flights found.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(color: bookMuted, fontWeight: FontWeight.w600),
-                          ),
+                        child: EmptyState(
+                          icon: error != null && rows.isEmpty && !live ? Icons.cloud_off_rounded : Icons.flight_outlined,
+                          title: !live && error != null ? 'Flights could not be loaded' : 'No flights found',
+                          message: !live && error != null ? 'Please check your internet and try again.' : (error ?? 'Try another date or route.'),
+                          color: bookBlueBright,
+                          action: 'Try again',
+                          onAction: _load,
                         ),
                       )
                     : ListView.separated(

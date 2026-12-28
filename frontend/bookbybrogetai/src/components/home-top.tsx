@@ -26,30 +26,55 @@ const heroes: Record<Product, { photo: StaticImageData; focus: string; title: st
 export function HomeTop({ trust, flightsOnly }: { trust: ReactNode; flightsOnly: ReactNode }) {
   const tab = useHomeTab();
   const hero = heroes[tab];
+  // Photos stay mounted once seen, so switching tabs cross-fades instead of blinking.
+  const [seen, setSeen] = useState<Product[]>([tab]);
+  if (!seen.includes(tab)) setSeen([...seen, tab]);
   return (
     <>
-      <section className="relative isolate bg-ink text-white">
-        <Image key={tab} src={hero.photo} alt="" fill priority={tab === "flights"} loading={tab === "flights" ? undefined : "eager"} placeholder="blur" sizes="100vw" className={`-z-10 object-cover ${hero.focus}`} />
+      <section className="relative isolate overflow-hidden bg-ink text-white">
+        {seen.map((t) => (
+          <Image
+            key={t}
+            src={heroes[t].photo}
+            alt=""
+            fill
+            priority={t === "flights"}
+            loading={t === "flights" ? undefined : "eager"}
+            placeholder="blur"
+            sizes="100vw"
+            className={`-z-10 object-cover transition-opacity duration-700 ease-out ${heroes[t].focus} ${t === tab ? "kenburns opacity-100" : "opacity-0"}`}
+          />
+        ))}
         <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,18,44,.9)_0%,rgba(8,18,44,.68)_42%,rgba(8,18,44,.12)_78%)] max-sm:bg-[linear-gradient(180deg,rgba(8,18,44,.82),rgba(8,18,44,.6))]" />
+        <div aria-hidden className="pointer-events-none absolute -left-24 top-10 -z-10 h-72 w-72 rounded-full bg-brand/30 blur-3xl" />
         <div className="mx-auto max-w-6xl px-4 pb-40 pt-14 sm:pb-28 md:pt-24 lg:pb-24">
-          <h1 className="max-w-3xl text-balance text-[42px] font-extrabold leading-[1.04] sm:text-6xl md:min-h-[2.08em] md:text-[68px]">{hero.title}</h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-white/85 md:text-lg">{hero.copy}</p>
-          <div className="mt-8 min-h-7">
-            {tab === "flights" ? <HeroDeal /> : (
-              <Link href={tab === "bus" ? "/bus" : "/hotels"} className="group inline-flex items-center gap-3 border-l-2 border-sun pl-4 text-sm font-medium text-white/85 hover:text-white sm:text-base">
-                {tab === "bus" ? "See all buses" : "See sample hotels"}<Icon name="arrow" size={18} className="transition group-hover:translate-x-1" />
-              </Link>
-            )}
+          <div key={tab}>
+            <p className="rise inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white/85 backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-sun" />{badges[tab]}
+            </p>
+            <h1 className="rise mt-5 max-w-3xl text-balance text-[42px] font-extrabold leading-[1.04] [--d:60ms] sm:text-6xl md:min-h-[2.08em] md:text-[68px]">{hero.title}</h1>
+            <p className="rise mt-5 max-w-lg text-base leading-7 text-white/85 [--d:140ms] md:text-lg">{hero.copy}</p>
+            <div className="rise mt-8 min-h-7 [--d:220ms]">
+              {tab === "flights" ? <HeroDeal /> : (
+                <Link href={tab === "bus" ? "/bus" : "/hotels"} className="group inline-flex items-center gap-3 border-l-2 border-sun pl-4 text-sm font-medium text-white/85 hover:text-white sm:text-base">
+                  {tab === "bus" ? "See all buses" : "See sample hotels"}<Icon name="arrow" size={18} className="transition group-hover:translate-x-1" />
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
       <div className="relative z-10 mx-auto -mt-32 max-w-6xl px-4 sm:-mt-20 lg:-mt-16"><HomeSearch /></div>
       {trust}
-      {tab === "flights" ? <><HomeFlights />{flightsOnly}</> : tab === "bus" ? <BusesNow /> : <HomeHotels />}
+      <div key={tab} className="fade-in">
+        {tab === "flights" ? <><HomeFlights />{flightsOnly}</> : tab === "bus" ? <BusesNow /> : <HomeHotels />}
+      </div>
     </>
   );
 }
+
+const badges: Record<Product, string> = { flights: "Live fares from every major airline", hotels: "Preview", bus: "18,000+ cities and towns" };
 
 function HomeHotels() {
   const [stay] = useState(() => stayFromParams(new URLSearchParams(), localDay(0)));
@@ -70,11 +95,11 @@ function HomeHotels() {
       <div className="mt-4"><SampleNotice /></div>
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {hotels === null
-          ? [0, 1, 2].map((i) => <li key={i} className="h-[300px] animate-pulse rounded-2xl border border-line bg-white" />)
-          : hotels.slice(0, 6).map((h) => (
-              <li key={h.id}>
-                <Link href={`/hotels/${h.id}?${stayQuery(stay)}`} className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:border-brand/50 hover:shadow-[0_18px_36px_-22px_rgba(11,22,48,.5)]">
-                  <span className="relative block aspect-[16/9]"><Image src={h.photos[0]} alt="" fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover" /></span>
+          ? [0, 1, 2].map((i) => <li key={i} className="h-[300px] skeleton rounded-2xl" />)
+          : hotels.slice(0, 6).map((h, i) => (
+              <li key={h.id} className="rise" style={{ "--d": `${i * 60}ms` } as React.CSSProperties}>
+                <Link href={`/hotels/${h.id}?${stayQuery(stay)}`} className="lift group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white hover:border-brand/50">
+                  <span className="relative block aspect-[16/9] overflow-hidden"><Image src={h.photos[0]} alt="" fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /></span>
                   <span className="flex flex-1 items-end justify-between gap-3 p-4">
                     <span className="min-w-0 self-start">
                       <Stars count={h.stars} />
