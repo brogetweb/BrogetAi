@@ -20,7 +20,9 @@ class FlightDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final taxes = flight.taxes > 0 ? flight.taxes : (flight.price * 0.12).round();
     final base = flight.baseFare > 0 ? flight.baseFare : flight.price - taxes;
-    final total = flight.price > 0 ? flight.price : base + taxes;
+    final perPerson = flight.price > 0 ? flight.price : base + taxes;
+    // The server checks this against the fare it showed, times the number of travellers.
+    final total = perPerson * travellers;
 
     return Scaffold(
       backgroundColor: bookWash,
@@ -112,6 +114,7 @@ class FlightDetailPage extends StatelessWidget {
                       const SizedBox(height: 10),
                       _FareLine('Base fare', inr(base)),
                       _FareLine('Taxes & fees', inr(taxes)),
+                      if (travellers > 1) _FareLine('Travellers', '$travellers x ${inr(perPerson)}'),
                       const SizedBox(height: 6),
                       _FareLine('Total', inr(total), strong: true),
                     ],

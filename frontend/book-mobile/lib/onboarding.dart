@@ -78,7 +78,6 @@ class OnboardingPage extends StatelessWidget {
                             wash: Color(0xFFFFF1E8),
                             title: 'Buses',
                             body: 'Travel comfortably anywhere.',
-                            soon: true,
                           ),
                         ),
                         SizedBox(width: 10),
@@ -202,7 +201,7 @@ class _ServiceIntro extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: wash, borderRadius: BorderRadius.circular(99)),
                       child: Text(
-                        'Coming Soon',
+                        'Preview',
                         style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 8, color: color, height: 1),
                       ),
                     ),

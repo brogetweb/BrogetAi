@@ -63,8 +63,8 @@ export function AvailableNow({ data }: { data: AvailableBuses | undefined }) {
       ) : null}
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {route
-          ? buses.map((b) => <li key={b.id}><BusCard bus={b} href={`/bus/book?${busQuery(route)}&search=${route.searchId}&bus=${b.id}`} /></li>)
-          : [0, 1, 2].map((i) => <li key={i} className="h-[330px] animate-pulse rounded-2xl border border-line bg-white" />)}
+          ? buses.map((b, i) => <li key={b.id} className="rise" style={{ "--d": `${Math.min(i, 9) * 60}ms` } as React.CSSProperties}><BusCard bus={b} href={`/bus/book?${busQuery(route)}&search=${route.searchId}&bus=${b.id}`} /></li>)
+          : [0, 1, 2].map((i) => <li key={i} className="h-[330px] skeleton rounded-2xl" />)}
       </ul>
       {route && !all && route.buses.length > FIRST_CARDS ? (
         <div className="mt-6 text-center"><button type="button" onClick={() => setAll(true)} className="btn-ghost">Show all {route.buses.length} buses</button></div>
@@ -75,8 +75,8 @@ export function AvailableNow({ data }: { data: AvailableBuses | undefined }) {
 
 function BusCard({ bus: b, href }: { bus: BusSummary; href: string }) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:border-brand/50 hover:shadow-[0_18px_36px_-22px_rgba(11,22,48,.5)]">
-      <div className="relative">
+    <article className="lift group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white hover:border-brand/50">
+      <div className="relative overflow-hidden">
         <BusPhoto bus={b} sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="aspect-[16/9]" />
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-ink">{b.ac ? "AC" : "Non AC"} · {b.sleeper ? (b.seater ? "Seater and sleeper" : "Sleeper") : "Seater"}</span>
       </div>

@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -17,6 +18,7 @@ import { FlightCheckoutDto, FlightPayWebhookDto, FlightQuoteDto, FlightRazorpayV
 import { paiseToRupees, quoteFlightPrice, rupeesToPaise } from './flight-pricing';
 import { flightRazorpayPage } from './flight-razorpay.page';
 import { FlightOrder, FlightOrderDocument } from './schemas/flight-order.schema';
+import { FlightsService } from './flights.service';
 
 @Injectable()
 export class FlightOrdersService {
@@ -27,6 +29,7 @@ export class FlightOrdersService {
     @InjectModel(Traveller.name) private readonly travellers: Model<TravellerDocument>,
     private readonly config: ConfigService,
     private readonly razorpay: BookRazorpayClient,
+    private readonly flights: FlightsService,
   ) {}
 
   quote(input: FlightQuoteDto) {
@@ -36,8 +39,20 @@ export class FlightOrdersService {
   async createCheckout(travellerId: string, input: FlightCheckoutDto) {
     const traveller = await this.travellers.findById(travellerId);
     if (!traveller || traveller.status !== 'active') throw new UnauthorizedException('Sign in again.');
+    // issueTicket() only writes a local PNR; no airline booking is made yet (BOS AirTicketing is not built).
+    // So real money is never taken for a flight until that exists: live Razorpay keys are refused here.
+    if (this.razorpay.configured() && !this.razorpay.isTestMode()) {
+      throw new ServiceUnavailableException('Online flight booking opens soon. Please check back shortly.');
+    }
 
-    const quote = quoteFlightPrice({ netFareRupees: input.netFare, sector: input.sector });
+    // The amount comes from the browser or app, so it is only accepted when it matches a fare we showed
+    // for this flight (per person x travellers). The order is then priced from our fare, not theirs.
+    const travellers = Math.max(1, input.passengers.length);
+    const fare = this.flights
+      .knownFares(input.flight)
+      .find((perPerson) => Math.abs(perPerson * travellers - input.netFare) <= travellers);
+    if (fare == null) throw new ConflictException('This fare has changed or expired. Please search again and pick the flight.');
+    const quote = quoteFlightPrice({ netFareRupees: Math.round(fare * travellers * 100) / 100, sector: input.sector });
     const requestId = `FLT${randomBytes(6).toString('hex')}`;
     const lead = input.passengers[0];
     const payMobile = (input.payMobile || lead?.phone || traveller.phone || '').replace(/\D/g, '').slice(-10);

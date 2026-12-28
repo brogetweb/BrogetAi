@@ -70,6 +70,10 @@ export class BusOrder {
   @Prop({ default: '' })
   bookingRef!: string;
 
+  /** BOS paymentID from BusAddMoney. BusTicketing must send it back as PaymentID. */
+  @Prop({ default: '' })
+  bosPaymentId!: string;
+
   @Prop({ default: '' })
   pnr!: string;
 

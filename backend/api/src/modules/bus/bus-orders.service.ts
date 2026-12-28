@@ -358,9 +358,11 @@ export class BusOrdersService implements OnModuleInit, OnModuleDestroy {
       if (money.kind === 'rejected') return this.fail(claimed, `BOS did not accept the payment: ${money.message}`);
       return this.review(claimed, `No clear answer while adding money: ${money.message} Check the BOS wallet.`);
     }
-    const ready = (await this.move(claimed, ['ticketing'], { stage: 'ticket', stageAt: new Date() })) ?? claimed;
+    const paymentId = String(money.data.paymentID ?? money.data.paymentId ?? '').trim();
+    if (!paymentId) return this.review(claimed, 'BOS took the money but sent no paymentID, so the ticket was not requested. Check the BOS wallet.');
+    const ready = (await this.move(claimed, ['ticketing'], { stage: 'ticket', stageAt: new Date(), bosPaymentId: paymentId })) ?? claimed;
 
-    const ticket = await this.bos.call('BusTicketing', { booking_RefNo: ready.bookingRef }, 90_000);
+    const ticket = await this.bos.call('BusTicketing', { booking_RefNo: ready.bookingRef, PaymentID: paymentId }, 90_000);
     const pnr = ticket.ok ? String(ticket.data.transport_PNR || ticket.data.supplier_Refno || '').trim() : '';
     if (pnr) return this.confirm(ready, pnr);
     return this.recheck(ready, !ticket.ok && ticket.kind === 'rejected' ? ticket.message : '');

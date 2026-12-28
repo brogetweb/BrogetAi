@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'bookings_page.dart';
+import 'bus_trips.dart';
 import 'login.dart';
+import 'motion.dart';
 import 'profile.dart';
 import 'profile_store.dart';
 import 'theme.dart';
@@ -86,6 +88,14 @@ class BookMenuDrawer extends StatelessWidget {
                   onTap: () {
                     Navigator.pop(context);
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const BookingsPage(showBack: true)));
+                  },
+                ),
+                _Item(
+                  icon: Icons.directions_bus_outlined,
+                  label: 'My Bus Trips',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(context, bookRoute(const BusTripsPage()));
                   },
                 ),
                 _Item(icon: Icons.support_agent_rounded, label: 'Support', onTap: () => Navigator.pop(context)),

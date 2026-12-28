@@ -41,7 +41,7 @@ export function HotelSearchForm({ initial, compact = false }: { initial?: StaySe
         <DateCell label="Check-out" value={stay.checkOut} min={addDays(stay.checkIn, 1)} max={addDays(stay.checkIn, 30)} onChange={(checkOut) => setStay((s) => ({ ...s, checkOut: checkOut > s.checkIn ? checkOut : addDays(s.checkIn, 1) }))} compact={compact} />
         <PickerCell label="Rooms and guests" value={party} hint="Adults, 12 and above" options={options} onChange={setParty} compact={compact} className="col-span-2 sm:col-span-1 sm:rounded-bl-[15px] lg:rounded-bl-none" />
         <div className={`col-span-2 grid rounded-b-[15px] bg-white sm:col-span-1 sm:rounded-bl-none lg:rounded-tr-[15px] ${compact ? "p-2" : "p-3"}`}>
-          <button type="submit" className={`btn-sun px-7 ${compact ? "min-h-11" : "min-h-14 text-base"}`}>Search{compact ? "" : " hotels"}</button>
+          <button type="submit" className={`group btn-sun px-7 ${compact ? "min-h-11" : "min-h-14 text-base"}`}>Search{compact ? "" : " hotels"}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="transition group-hover:translate-x-1"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
         </div>
       </div>
     </form>

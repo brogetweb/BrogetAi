@@ -67,12 +67,12 @@ function niceDuration(value: string) {
 }
 
 /** One compact flight row: airline, times, price and Book on a single line (two short lines on mobile). */
-export function FlightCard({ flight: f, onBook, lowest = false }: { flight: Flight; onBook: () => void; lowest?: boolean }) {
+export function FlightCard({ flight: f, onBook, lowest = false, index = 0 }: { flight: Flight; onBook: () => void; lowest?: boolean; index?: number }) {
   const plus = daysLater(f);
   const via = (f.segments ?? []).slice(0, -1).map((s) => s.destination).filter(Boolean).join(", ");
   const bags = [f.cabinBaggage && `Cabin ${f.cabinBaggage}`, f.checkInBaggage && `Check-in ${f.checkInBaggage}`].filter(Boolean).join(" · ");
   return (
-    <article className={`grid grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 gap-y-2 rounded-xl border bg-white px-4 py-3.5 transition hover:border-brand/50 hover:shadow-[0_14px_30px_-20px_rgba(11,22,48,.45)] ${lowest ? "border-emerald-300" : "border-line"} md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1fr)_auto] md:gap-6 md:px-5`}>
+    <article style={{ "--d": `${Math.min(index, 12) * 35}ms` } as React.CSSProperties} className={`rise group grid grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 gap-y-2 rounded-xl border bg-white px-4 py-3.5 transition duration-300 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_18px_34px_-22px_rgba(11,22,48,.5)] ${lowest ? "border-emerald-300" : "border-line"} md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1fr)_auto] md:gap-6 md:px-5`}>
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 md:col-start-auto md:row-start-auto">
         <AirlineBadge code={f.airlineCode} />
         <div className="min-w-0">
@@ -92,7 +92,7 @@ export function FlightCard({ flight: f, onBook, lowest = false }: { flight: Flig
             <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-current" />
             <span className="h-px flex-1 bg-brand/25" />
             {f.stops ? <><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sun" /><span className="h-px flex-1 bg-brand/25" /></> : null}
-            <Icon name="plane" size={13} className="shrink-0 rotate-45" />
+            <Icon name="plane" size={13} className="shrink-0 rotate-45 transition duration-500 group-hover:translate-x-1" />
           </div>
           <p className={`truncate text-[11px] font-semibold ${f.stops ? "text-[#b4530f]" : "text-emerald-700"}`}>{f.stops ? <>{f.stops} stop{f.stops > 1 ? "s" : ""}{via ? <span className="hidden sm:inline"> via {via}</span> : null}</> : "Non-stop"}</p>
         </div>

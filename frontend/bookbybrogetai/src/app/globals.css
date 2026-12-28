@@ -30,8 +30,36 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 @utility chip { @apply inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-muted; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise .35s cubic-bezier(.22,1,.36,1) both; }
-@media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+.rise { animation: rise .45s cubic-bezier(.22,1,.36,1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in .4s ease-out backwards; }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+.pop { animation: pop .18s cubic-bezier(.22,1,.36,1) backwards; transform-origin: top; }
+@keyframes kenburns { from { transform: scale(1.08); } to { transform: scale(1); } }
+.kenburns { animation: kenburns 14s cubic-bezier(.2,.7,.3,1) backwards; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.float { animation: float 5s ease-in-out infinite; }
+
+/* Loading placeholders: a soft light sweeps across instead of a blink. */
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@utility skeleton { @apply border border-line; background: linear-gradient(100deg, #fff 30%, #eef3fb 50%, #fff 70%) 0 0 / 220% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+
+/* Cards rise a little under the pointer. */
+@utility lift { @apply transition duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-1 hover:shadow-[0_24px_44px_-26px_rgba(11,22,48,.55)]; }
+
+/* Sections slide up as they scroll into view. RevealRoot adds .reveal-ready, so nothing hides without JavaScript. */
+.reveal-ready [data-reveal]:not(.in) { opacity: 0; transform: translateY(22px); }
+.reveal-ready [data-reveal] { transition: opacity .7s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1); transition-delay: var(--d, 0ms); }
+
+html { scroll-behavior: smooth; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .rise, .fade-in, .pop, .kenburns, .float { animation: none; }
+  .reveal-ready [data-reveal]:not(.in) { opacity: 1; transform: none; }
+  .reveal-ready [data-reveal] { transition: none; }
+}
 @keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 

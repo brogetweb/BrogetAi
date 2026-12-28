@@ -63,6 +63,47 @@ class BookApi {
     }
   }
 
+  /// GET a JSON object. [timeout] can be longer for supplier calls (bus search can take 30 s or more).
+  Future<Map<String, dynamic>> getJson(String path, {bool auth = false, Duration? timeout}) async {
+    try {
+      final res = await http.get(_uri(path), headers: _headers(auth: auth)).timeout(timeout ?? _timeout);
+      return _decode(res);
+    } on TimeoutException {
+      throw BookApiException('Server is taking long. Please try again.');
+    } on SocketException {
+      throw BookApiException('No internet connection. Please check and try again.');
+    } on http.ClientException catch (e) {
+      throw BookApiException('Network error: ${e.message}');
+    }
+  }
+
+  /// POST JSON and read a JSON object back.
+  Future<Map<String, dynamic>> postJson(String path, Object body, {bool auth = false, Duration? timeout}) async {
+    try {
+      final res = await http.post(_uri(path), headers: _headers(auth: auth), body: jsonEncode(body)).timeout(timeout ?? _timeout);
+      return _decode(res);
+    } on TimeoutException {
+      throw BookApiException('Server is taking long. Please try again.');
+    } on SocketException {
+      throw BookApiException('No internet connection. Please check and try again.');
+    } on http.ClientException catch (e) {
+      throw BookApiException('Network error: ${e.message}');
+    }
+  }
+
+  /// GET raw bytes (ticket PDFs).
+  Future<http.Response> getBytes(String path, {bool auth = false}) async {
+    try {
+      final res = await http.get(_uri(path), headers: _headers(auth: auth)).timeout(const Duration(seconds: 45));
+      if (res.statusCode < 200 || res.statusCode >= 300) _decode(res);
+      return res;
+    } on TimeoutException {
+      throw BookApiException('Download timed out. Please try again.');
+    } on SocketException {
+      throw BookApiException('No internet connection. Please check and try again.');
+    }
+  }
+
   Future<Map<String, dynamic>> register({
     required String fullName,
     required String email,

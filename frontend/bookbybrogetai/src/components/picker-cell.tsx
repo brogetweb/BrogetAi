@@ -122,7 +122,7 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
           id={`${id}-list`}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 top-full z-30 mt-2 max-h-[300px] w-full scroll-mb-4 overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-1.5 shadow-[0_24px_50px_-18px_rgba(11,22,48,.45)] sm:min-w-[240px]"
+          className="pop absolute left-0 top-full z-30 mt-2 max-h-[300px] w-full scroll-mb-4 overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-1.5 shadow-[0_24px_50px_-18px_rgba(11,22,48,.45)] sm:min-w-[240px]"
         >
           {shown.map((o, i) => (
             <li
@@ -133,7 +133,7 @@ export function PickerCell({ label, hint, value, options, onChange, searchable =
               onMouseDown={(e) => e.preventDefault()}
               onMouseMove={() => setActive(i)}
               onClick={() => choose(o)}
-              className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold ${i === active ? "bg-[#eaf0ff]" : ""} ${o.value === value ? "text-brand" : "text-ink"}`}
+              className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors ${i === active ? "bg-[#eaf0ff]" : ""} ${o.value === value ? "text-brand" : "text-ink"}`}
             >
               <span className="truncate">{o.title}</span>
               {o.tag ? <span className="shrink-0 text-xs font-bold text-muted">{o.tag}</span> : null}

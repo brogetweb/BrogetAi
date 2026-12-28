@@ -18,7 +18,7 @@ function photoFor(b: BusSummary): StaticImageData {
 export function BusPhoto({ bus, sizes, className = "" }: { bus: BusSummary; sizes: string; className?: string }) {
   return (
     <div className={`relative overflow-hidden bg-soft ${className}`}>
-      <Image src={photoFor(bus)} alt="" fill sizes={sizes} placeholder="blur" className="object-cover" />
+      <Image src={photoFor(bus)} alt="" fill sizes={sizes} placeholder="blur" className="object-cover transition duration-700 ease-out group-hover:scale-105" />
     </div>
   );
 }

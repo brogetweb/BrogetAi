@@ -26,9 +26,9 @@ export function HomeSearch() {
               role="tab"
               aria-selected={active}
               onClick={() => setHomeTab(t.id)}
-              className={`relative flex shrink-0 items-center gap-2 rounded-t-2xl py-2.5 pl-2.5 pr-4 text-sm font-bold transition sm:pr-6 ${active ? "bg-white text-ink" : "bg-ink/45 text-white/90 backdrop-blur-sm hover:bg-ink/60 hover:text-white"}`}
+              className={`group relative flex shrink-0 items-center gap-2 rounded-t-2xl py-2.5 pl-2.5 pr-4 text-sm font-bold transition duration-300 sm:pr-6 ${active ? "bg-white text-ink" : "bg-ink/45 text-white/90 backdrop-blur-sm hover:-translate-y-0.5 hover:bg-ink/60 hover:text-white"}`}
             >
-              <span className={`grid h-8 w-8 place-items-center rounded-xl transition ${active ? t.accent : "bg-white/12"}`}>
+              <span className={`grid h-8 w-8 place-items-center rounded-xl transition duration-300 ${active ? `${t.accent} scale-105` : "bg-white/12 group-hover:scale-110"}`}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill={t.id === "flights" ? "currentColor" : "none"} stroke={t.id === "flights" ? "none" : "currentColor"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>
               </span>
               {t.label}
@@ -38,7 +38,9 @@ export function HomeSearch() {
         })}
       </div>
       {/* Only the first tab touches the top-left corner of the form. */}
-      {tab === "flights" ? <div className="[&>form]:rounded-tl-none"><SearchForm /></div> : tab === "hotels" ? <HotelSearchForm /> : <BusSearchForm />}
+      <div key={tab} className="fade-in">
+        {tab === "flights" ? <div className="[&>form]:rounded-tl-none"><SearchForm /></div> : tab === "hotels" ? <HotelSearchForm /> : <BusSearchForm />}
+      </div>
     </div>
   );
 }
