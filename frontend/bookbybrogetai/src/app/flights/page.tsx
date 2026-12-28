@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { FlightCard, FlightFilter, FlightList, FlightListHead, matchesQuery, useBookFlight } from "@/components/flight-card";
 import { SearchForm } from "@/components/search-form";
+import { SearchSummary } from "@/components/search-summary";
 import { cityOf, localDay, session, type SearchInput } from "@/lib/api";
 import { useFlightSearch } from "@/lib/use-flight-search";
 
@@ -16,6 +17,7 @@ export default function FlightsPage() {
 }
 
 type Sort = "cheap" | "early" | "fast";
+const cabinName: Record<string, string> = { "0": "Economy", "3": "Premium", "1": "Business", "2": "First" };
 
 function Results() {
   const params = useSearchParams();
@@ -49,11 +51,13 @@ function Results() {
   const dateLabel = new Date(search.travelDate).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <SearchForm compact initial={{ from: search.origin, to: search.destination, date: search.travelDate, adults: search.adults, cabin: search.cabin }} />
+      <SearchSummary icon="plane" from={cityOf(search.origin)} to={cityOf(search.destination)} detail={`${dateLabel} · ${search.adults} adult${search.adults > 1 ? "s" : ""} · ${cabinName[search.cabin] ?? "Economy"}`}>
+        <SearchForm compact initial={{ from: search.origin, to: search.destination, date: search.travelDate, adults: search.adults, cabin: search.cabin }} />
+      </SearchSummary>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">{cityOf(search.origin)} → {cityOf(search.destination)}</h1>
+          <h1 className="text-2xl font-extrabold">{cityOf(search.origin)} to {cityOf(search.destination)}</h1>
           <p className="text-sm text-muted">{dateLabel} · {search.adults} adult{search.adults > 1 ? "s" : ""} · {flights ? `${shown.length} of ${flights.length} flights` : "searching…"}{refreshing ? <span className="ml-2 inline-flex items-center gap-1.5 text-brand"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />Updating fares</span> : null}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">

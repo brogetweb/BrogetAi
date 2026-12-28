@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSummary } from "@/components/search-summary";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -51,7 +52,9 @@ export function HotelResults() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <HotelSearchForm key={stayQuery(search)} compact initial={search} />
+      <SearchSummary icon="hotel" from={`Hotels in ${search.city}`} detail={`${shortDay(search.checkIn)} to ${shortDay(search.checkOut)}, ${nights} night${nights > 1 ? "s" : ""}, ${guestsLabel(search)}`}>
+        <HotelSearchForm key={stayQuery(search)} compact initial={search} />
+      </SearchSummary>
       <div className="mt-4"><SampleNotice /></div>
 
       <div className="mt-7 flex flex-wrap items-end justify-between gap-3">
