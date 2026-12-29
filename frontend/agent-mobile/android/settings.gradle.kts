@@ -24,3 +24,6 @@ plugins {
 }
 
 include(":app")
+
+// Unique name so IDE Java tooling does not clash with the book app (both folders are called "android").
+rootProject.name = "beroget_agent_android"

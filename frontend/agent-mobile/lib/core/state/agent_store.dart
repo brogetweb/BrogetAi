@@ -1,158 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:beroget_agent/core/network/api.dart';
+import 'package:beroget_agent/core/state/desk_models.dart';
 
-import 'api.dart';
+export 'package:beroget_agent/core/state/desk_models.dart';
 
-enum KycStatus { pending, review, verified }
-
-enum CibilState { pending, checking, ready }
-
-enum LoanStatus { draft, submitted, review, needsDocs }
-
-extension KycLabel on KycStatus {
-  String get label => switch (this) {
-        KycStatus.pending => 'Pending',
-        KycStatus.review => 'In review',
-        KycStatus.verified => 'Verified',
-      };
-}
-
-extension LoanLabel on LoanStatus {
-  String get label => switch (this) {
-        LoanStatus.draft => 'Draft',
-        LoanStatus.submitted => 'Submitted',
-        LoanStatus.review => 'In review',
-        LoanStatus.needsDocs => 'Needs documents',
-      };
-}
-
-class ConsentRecord {
-  ConsentRecord({required this.purpose, required this.at});
-
-  final String purpose;
-  final DateTime at;
-}
-
-class DeskDocument {
-  DeskDocument({required this.name, required this.kind});
-
-  final String name;
-  final String kind;
-}
-
-class Customer {
-  Customer({
-    required this.id,
-    required this.name,
-    required this.phone,
-    required this.city,
-    required this.kyc,
-    this.sampleScore,
-    this.noted,
-    this.dob,
-    this.gender = '',
-    this.fatherName = '',
-    this.motherName = '',
-    this.pan = '',
-    this.aadhaar = '',
-    this.aadhaarName = '',
-    this.aadhaarDob,
-    this.email = '',
-    this.address = '',
-    this.state = '',
-    this.pin = '',
-    this.cibil = CibilState.pending,
-    List<ConsentRecord>? consents,
-    List<DeskDocument>? documents,
-  })  : consents = consents ?? [],
-        documents = documents ?? [];
-
-  final String id;
-  String name;
-  String phone;
-  String city;
-  KycStatus kyc;
-  int? sampleScore;
-  DateTime? noted;
-  DateTime? dob;
-  String gender;
-  String fatherName;
-  String motherName;
-  String pan;
-  String aadhaar;
-  String aadhaarName;
-  DateTime? aadhaarDob;
-  String email;
-  String address;
-  String state;
-  String pin;
-  CibilState cibil;
-  final List<ConsentRecord> consents;
-  final List<DeskDocument> documents;
-}
-
-class LoanFile {
-  LoanFile({
-    required this.id,
-    required this.customerId,
-    required this.amount,
-    required this.purpose,
-    required this.note,
-    required this.status,
-    required this.created,
-  });
-
-  final String id;
-  final String customerId;
-  final int amount;
-  final String purpose;
-  final String note;
-  LoanStatus status;
-  final DateTime created;
-}
-
-class DeskNotice {
-  DeskNotice({required this.title, required this.body, this.read = false, DateTime? at}) : at = at ?? DateTime.now();
-
-  final String title;
-  final String body;
-  final DateTime at;
-  bool read;
-}
-
-enum WalletKind { topUp, usage, withdraw }
-
-enum WalletStatus { pending, success, failed }
-
-class WalletEntry {
-  WalletEntry({
-    required this.id,
-    required this.kind,
-    required this.amount,
-    required this.status,
-    required this.note,
-    DateTime? at,
-  }) : at = at ?? DateTime.now();
-
-  final String id;
-  final WalletKind kind;
-  final double amount;
-  WalletStatus status;
-  final String note;
-  final DateTime at;
-}
-
-class DeskToast {
-  DeskToast({required this.id, required this.ok, required this.title, this.detail});
-
-  final int id;
-  final bool ok;
-  final String title;
-  final String? detail;
-}
-
-class AgentStore extends ChangeNotifier {
+/// All desk data for the signed-in agent: profile, customers, credit checks, wallet and notices.
+/// Riverpod exposes it as `agentStoreProvider` (see `core/state/providers.dart`).
+/// It also holds the session tokens and lets the network layer refresh them.
+class AgentStore extends ChangeNotifier implements SessionTokens {
   bool signedIn = false;
   String email = '';
   bool alertsOn = true;
@@ -165,7 +22,9 @@ class AgentStore extends ChangeNotifier {
   String agentCode = '';
   final String company = 'CIBIL Broget AI';
   String desk = '';
+  @override
   String accessToken = '';
+  @override
   String refreshToken = '';
   DeskToast? toast;
   Timer? _toastTimer;
@@ -192,9 +51,11 @@ class AgentStore extends ChangeNotifier {
 
   bool get lowBalance => balanceRupees + 0.001 < chargeRupees;
 
-  double get walletAdded => wallet.where((entry) => entry.kind == WalletKind.topUp && entry.status == WalletStatus.success).fold(0, (sum, entry) => sum + entry.amount);
+  double get walletAdded =>
+      wallet.where((entry) => entry.kind == WalletKind.topUp && entry.status == WalletStatus.success).fold(0, (sum, entry) => sum + entry.amount);
 
-  double get walletUsed => wallet.where((entry) => entry.kind != WalletKind.topUp && entry.status == WalletStatus.success).fold(0, (sum, entry) => sum + entry.amount);
+  double get walletUsed =>
+      wallet.where((entry) => entry.kind != WalletKind.topUp && entry.status == WalletStatus.success).fold(0, (sum, entry) => sum + entry.amount);
 
   WalletEntry? get lastWalletEntry => wallet.isEmpty ? null : wallet.first;
 
@@ -207,19 +68,21 @@ class AgentStore extends ChangeNotifier {
     gstRupees = view.gst;
     wallet
       ..clear()
-      ..addAll(view.entries.map((row) {
-        final kind = switch (row.kind) {
-          'usage' => WalletKind.usage,
-          'withdraw' => WalletKind.withdraw,
-          _ => WalletKind.topUp,
-        };
-        final status = switch (row.status) {
-          'success' => WalletStatus.success,
-          'failed' => WalletStatus.failed,
-          _ => WalletStatus.pending,
-        };
-        return WalletEntry(id: row.id, kind: kind, amount: row.amount, status: status, note: row.note, at: row.createdAt);
-      }));
+      ..addAll(
+        view.entries.map((row) {
+          final kind = switch (row.kind) {
+            'usage' => WalletKind.usage,
+            'withdraw' => WalletKind.withdraw,
+            _ => WalletKind.topUp,
+          };
+          final status = switch (row.status) {
+            'success' => WalletStatus.success,
+            'failed' => WalletStatus.failed,
+            _ => WalletStatus.pending,
+          };
+          return WalletEntry(id: row.id, kind: kind, amount: row.amount, status: status, note: row.note, at: row.createdAt);
+        }),
+      );
     notifyListeners();
   }
 
@@ -255,6 +118,7 @@ class AgentStore extends ChangeNotifier {
       desk = session.user.city;
       accessToken = session.accessToken;
       refreshToken = session.refreshToken;
+      AgentApi.instance.session = this;
       signedIn = true;
       await refreshDesk();
       showToast(true, 'Signed in', session.user.email);
@@ -265,8 +129,23 @@ class AgentStore extends ChangeNotifier {
     }
   }
 
-  void signOut() {
+  @override
+  void updateTokens({required String accessToken, required String refreshToken}) {
+    this.accessToken = accessToken;
+    this.refreshToken = refreshToken;
+  }
+
+  /// The server refused the refresh token (expired, revoked or signed out elsewhere).
+  @override
+  void sessionExpired() {
+    if (!signedIn) return;
+    refreshToken = '';
+    signOut(title: 'Session ended', detail: 'Please sign in again.');
+  }
+
+  void signOut({String title = 'Signed out', String? detail}) {
     final token = refreshToken;
+    if (identical(AgentApi.instance.session, this)) AgentApi.instance.session = null;
     signedIn = false;
     email = '';
     agentEmail = '';
@@ -282,7 +161,7 @@ class AgentStore extends ChangeNotifier {
     notices.clear();
     wallet.clear();
     balanceRupees = 0;
-    showToast(true, 'Signed out');
+    showToast(true, title, detail);
     if (token.isNotEmpty) logoutAgent(token);
   }
 
@@ -374,34 +253,29 @@ class AgentStore extends ChangeNotifier {
   void replaceCustomers(List<SavedCustomer> rows) {
     customers
       ..clear()
-      ..addAll(rows.map((row) {
-        final parts = row.dateOfBirth.split('-');
-        final dob = parts.length == 3 ? DateTime.tryParse(row.dateOfBirth) : null;
-        final checked = row.cibil == 'Checked' || row.score != null;
-        return Customer(
-          id: row.id,
-          name: row.name,
-          phone: row.mobile,
-          city: '',
-          kyc: KycStatus.pending,
-          cibil: checked ? CibilState.ready : CibilState.pending,
-          sampleScore: row.score,
-          dob: dob,
-          pan: row.pan,
-          email: row.email,
-        );
-      }));
+      ..addAll(
+        rows.map((row) {
+          final parts = row.dateOfBirth.split('-');
+          final dob = parts.length == 3 ? DateTime.tryParse(row.dateOfBirth) : null;
+          final checked = row.cibil == 'Checked' || row.score != null;
+          return Customer(
+            id: row.id,
+            name: row.name,
+            phone: row.mobile,
+            city: '',
+            kyc: KycStatus.pending,
+            cibil: checked ? CibilState.ready : CibilState.pending,
+            sampleScore: row.score,
+            dob: dob,
+            pan: row.pan,
+            email: row.email,
+          );
+        }),
+      );
     notifyListeners();
   }
 
-  Customer addCustomer({
-    required String name,
-    required String phone,
-    required DateTime dob,
-    required String pan,
-    required String email,
-    String? id,
-  }) {
+  Customer addCustomer({required String name, required String phone, required DateTime dob, required String pan, required String email, String? id}) {
     final customer = Customer(
       id: id ?? 'C$_customerSeq',
       name: name.trim(),

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:beroget_agent/main.dart';
-import 'package:beroget_agent/store.dart';
-import 'package:beroget_agent/ui.dart';
+import 'package:beroget_agent/app/app.dart';
+import 'package:beroget_agent/app/shell/desk_shell.dart';
+import 'package:beroget_agent/core/state/providers.dart';
 
 void main() {
   testWidgets('Agent signs in and opens the desk', (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(430, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const BerogetAgentApp());
+    await tester.pumpWidget(const ProviderScope(child: BerogetAgentApp()));
     expect(find.text('CIBIL Broget AI'), findsWidgets);
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
@@ -35,10 +35,12 @@ void main() {
       ..agentPhone = '9876543210'
       ..agentEmail = 'agent@brogetai.com'
       ..desk = 'Sangli';
-    await tester.pumpWidget(AgentScope(
-      store: store,
-      child: const MaterialApp(home: DeskShell()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [agentStoreProvider.overrideWith((ref) => store)],
+        child: const MaterialApp(home: DeskShell()),
+      ),
+    );
     await tester.pump();
     expect(tester.takeException(), isNull);
 

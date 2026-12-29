@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
-import 'store.dart';
-import 'ui.dart';
+import 'package:beroget_agent/core/state/providers.dart';
 
-class AgentToastHost extends StatelessWidget {
+import 'package:beroget_agent/core/widgets/ui.dart';
+
+class AgentToastHost extends ConsumerWidget {
   const AgentToastHost({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final store = AgentScope.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(agentStoreProvider);
     final toast = store.toast;
     if (toast == null) return const SizedBox.shrink();
     final top = MediaQuery.paddingOf(context).top + 12;
@@ -18,11 +19,7 @@ class AgentToastHost extends StatelessWidget {
         alignment: Alignment.topRight,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
-          child: _ToastCard(
-            key: ValueKey(toast.id),
-            toast: toast,
-            onClose: store.dismissToast,
-          ),
+          child: _ToastCard(key: ValueKey(toast.id), toast: toast, onClose: store.dismissToast),
         ),
       ),
     );
@@ -88,10 +85,16 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.toast.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: dashNavy)),
+                          Text(
+                            widget.toast.title,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: dashNavy),
+                          ),
                           if (widget.toast.detail != null) ...[
                             const SizedBox(height: 2),
-                            Text(widget.toast.detail!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, height: 1.3, color: Color(0xFF5C677A))),
+                            Text(
+                              widget.toast.detail!,
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, height: 1.3, color: Color(0xFF5C677A)),
+                            ),
                           ],
                         ],
                       ),
