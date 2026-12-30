@@ -24,7 +24,7 @@ export function HomeFlights() {
   const more = `/flights?from=${search.origin}&to=${search.destination}&date=${search.travelDate}&adults=1&cabin=0`;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-16 md:pt-20">
+    <section className="mx-auto max-w-6xl px-4 pt-12 md:pt-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-3xl font-extrabold md:text-4xl">{cityOf(search.origin)} to {cityOf(search.destination)}</h2>
@@ -65,13 +65,16 @@ export function HomeFlights() {
         {shown.length ? (
           <FlightList>
             <FlightListHead />
-            {shown.map((f, i) => <FlightCard key={f.id + i} index={i} flight={f} lowest={f.price === sorted[0].price} onBook={() => book(f, search)} />)}
+            {shown.map((f, i) => (
+              // Phones get the first four, so the page does not turn into a long list before the rest of it.
+              <FlightCard key={f.id + i} index={i} flight={f} lowest={f.price === sorted[0].price} onBook={() => book(f, search)} className={i >= 4 && !all && !query ? "max-sm:hidden" : ""} />
+            ))}
           </FlightList>
         ) : null}
       </div>
 
-      {flights && !query && matched.length > FIRST ? (
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+      {flights && !query && matched.length > 4 ? (
+        <div className={`mt-6 flex flex-wrap items-center justify-center gap-3 ${matched.length > FIRST ? "" : "sm:hidden"}`}>
           <button type="button" onClick={() => setAll(!all)} className="btn-ghost px-5">{all ? "Show fewer" : `Show all ${matched.length} flights`}</button>
           <Link href={more} className="btn-ghost px-5">Sort and filter <Icon name="arrow" size={16} /></Link>
         </div>
