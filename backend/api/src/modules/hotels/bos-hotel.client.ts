@@ -5,7 +5,7 @@ import { appendFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { generateBosClientSecret } from '../flights/bos-client-secret';
 
-/** https://readapi.aopay.co.in/HotelSearch.aspx and the pages next to it. */
+/** https://readapi.aopay.co.in/HotelSearch and the pages next to it (Hotel API section). */
 export type HotelMethod =
   | 'HotelSearchByName'
   | 'HotelSearch'
@@ -13,6 +13,7 @@ export type HotelMethod =
   | 'HotelSearchFilter'
   | 'HotelDetails'
   | 'HotelTempBooking'
+  | 'AddPayment'
   | 'HotelTicketing'
   | 'HotelRequery'
   | 'HotelCancellation';
@@ -49,12 +50,21 @@ export class BosHotelClient {
     return (this.read('BOS_HOTEL_BASE_URL') || `https://${UAT_HOST}/api/V1/Hotel/Booking`).replace(/\/+$/, '');
   }
 
-  async call(method: HotelMethod, body: Record<string, unknown> = {}, timeoutMs = 60_000): Promise<HotelResult> {
+  ipAddress() {
+    return this.read('BOS_HOTEL_IP_ADDRESS') || this.read('BOS_FLIGHT_IP_ADDRESS');
+  }
+
+  publicKeyConfigured() {
+    return Boolean(this.publicKey());
+  }
+
+  /** `quiet` skips the request log, for lookups that would only fill the disk. */
+  async call(method: HotelMethod, body: Record<string, unknown> = {}, timeoutMs = 60_000, quiet = false): Promise<HotelResult> {
     const request = {
       ...body,
       RegistrationID: this.registrationId(),
       RequestId: `BB${Date.now()}${randomUUID().replace(/-/g, '').slice(0, 10)}`,
-      IPAddress: this.read('BOS_HOTEL_IP_ADDRESS') || this.read('BOS_FLIGHT_IP_ADDRESS'),
+      IPAddress: this.ipAddress(),
     };
     const url = `${this.baseUrl()}/${method}`;
     const started = Date.now();
@@ -79,16 +89,16 @@ export class BosHotelClient {
       await this.log({ url, request, httpStatus, error: 'Answer is not JSON', ms: Date.now() - started });
       return { ok: false, kind: 'unknown', message: 'Hotel provider returned an invalid answer. Please try again.' };
     }
-    await this.log({ url, request, httpStatus, response: json, ms: Date.now() - started });
+    if (!quiet) await this.log({ url, request, httpStatus, response: json, ms: Date.now() - started });
     const result = readHotelResult(json, httpStatus);
-    if (!result.ok) this.logger.warn(`BOS ${method} ${result.kind}: ${result.message}`);
+    if (!result.ok && !quiet) this.logger.warn(`BOS ${method} ${result.kind}: ${result.message}`);
     return result;
   }
 
   private headers() {
     const id = this.registrationId();
     const secret = this.read('BOS_HOTEL_CLIENT_SECRET') || generateBosClientSecret(id);
-    const key = (this.read('BOS_HOTEL_PUBLIC_KEY') || this.read('BOS_FLIGHT_PUBLIC_KEY')).replace(/\\n/g, '\n').replace(/\s+/g, '');
+    const key = this.publicKey().replace(/\s+/g, '');
     return {
       'Content-Type': 'application/json',
       RegistrationID: id,
@@ -97,6 +107,11 @@ export class BosHotelClient {
       'X-CLIENT-SECRET': secret,
       ...(key ? { PublicKey: key, 'X-PUBLIC-KEY': key } : {}),
     };
+  }
+
+  /** Same server key pair as flights and buses unless BOS asks for a separate one. */
+  private publicKey() {
+    return (this.read('BOS_HOTEL_PUBLIC_KEY') || this.read('BOS_FLIGHT_PUBLIC_KEY')).replace(/\\n/g, '\n').trim();
   }
 
   /** Request/response file that BOS asks for after UAT. Guest details are masked, secrets are never written. */

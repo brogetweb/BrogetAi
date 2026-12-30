@@ -255,7 +255,7 @@ function Booking({ map, searchId, busId, back, refresh }: { map: SeatMapData; se
 
   return (
     <div className="pb-32 lg:pb-12">
-      <CheckoutTop back={back} backLabel="All buses" title={`${map.from.name} to ${map.to.name}`} detail={`${niceDay(map.date)} · ${bus.depart} · ${bus.operator}`} />
+      <CheckoutTop back={back} backLabel="All buses" title={`${map.from.name} to ${map.to.name}`} detail={`${niceDay(map.date)} · ${bus.depart} · ${bus.operator}`} steps={hasStops ? ["Seats", "Boarding", "Passengers", "Payment"] : ["Seats", "Passengers", "Payment"]} current={hasStops ? step : Math.max(0, step - 1)} />
 
       <div className="mx-auto grid max-w-6xl gap-5 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">

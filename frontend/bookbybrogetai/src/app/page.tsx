@@ -22,6 +22,14 @@ const steps: [string, string][] = [
   ["Fly", "Your trip and ticket stay in My trips."],
 ];
 
+const faqs: [string, string][] = [
+  ["Do I need an account to search?", "No. Anyone can search flights and buses and compare fares. You create a free profile only when you are ready to book."],
+  ["How do I pay?", "Payments go through Razorpay. You can use UPI, debit or credit cards, net banking and wallets. We never see your card details or UPI PIN."],
+  ["Is the price I see the price I pay?", "Yes. The full price, with the convenience fee and GST, is shown before you pay. There are no extra charges at the end."],
+  ["Where do I find my ticket?", "Every booking is saved in My trips. Open it any time to see the details and download your e-ticket."],
+  ["Can I pick my bus seat?", "Yes. Each bus shows a live seat map with lower and upper decks, so you choose the exact seat you want."],
+];
+
 const routes: [string, string][] = [["DEL", "BOM"], ["BOM", "GOI"], ["BLR", "DEL"], ["HYD", "BOM"], ["DEL", "CCU"], ["MAA", "BLR"]];
 const cityName: Record<string, string> = Object.fromEntries(airports);
 
@@ -113,6 +121,27 @@ export default function Home() {
           <PhotoLink href="/flights?from=DEL&to=BOM&adults=1&cabin=0" photo={cloudsPhoto} title="Flights" copy="Fares from every major airline, in India and abroad." action="Search flights" large />
           <PhotoLink href="/hotels" photo={hotelPhoto} title="Hotels" copy="Stays across India with the same profile." action="See the preview" />
           <PhotoLink href="/bus" photo={busPhoto} title="Bus" copy="Pick your seat on the map, across 18,000 cities and towns." action="Book a bus" />
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-6xl gap-8 px-4 pt-20 md:grid-cols-[.8fr_1.2fr] md:gap-14 md:pt-28">
+        <div data-reveal>
+          <p className="text-xs font-bold uppercase tracking-wider text-brand">Questions</p>
+          <h2 className="mt-2 text-3xl font-extrabold md:text-4xl">Good to know</h2>
+          <p className="mt-3 max-w-sm text-muted">Still stuck? Write to <a href="mailto:support@brogetai.com" className="font-semibold text-brand hover:underline">support@brogetai.com</a> and a real person will reply.</p>
+        </div>
+        <div className="space-y-3">
+          {faqs.map(([q, a], i) => (
+            <details key={q} data-reveal style={{ "--d": `${i * 60}ms` } as React.CSSProperties} className="group rounded-2xl border border-line bg-white transition-shadow open:shadow-[0_18px_36px_-26px_rgba(11,22,48,.45)]">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-display text-[15px] font-extrabold [&::-webkit-details-marker]:hidden">
+                {q}
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-soft text-brand transition duration-300 group-open:rotate-45 group-open:bg-brand group-open:text-white">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+              </summary>
+              <p className="rise px-5 pb-5 text-sm leading-6 text-muted">{a}</p>
+            </details>
+          ))}
         </div>
       </section>
 

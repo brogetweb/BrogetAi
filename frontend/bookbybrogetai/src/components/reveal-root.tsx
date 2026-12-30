@@ -4,41 +4,46 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 /**
- * Watches every element marked `data-reveal` and fades it in when it scrolls into view.
- * Elements already on screen are shown at once, so the first paint never flashes.
+ * Fades in every element marked `data-reveal` once it reaches the screen.
+ * A scroll check (not only IntersectionObserver) makes sure a fast flick never leaves a section hidden:
+ * anything at or above the bottom of the screen is shown.
  */
 export function RevealRoot() {
   const path = usePathname();
   useEffect(() => {
     const root = document.documentElement;
-    if (!("IntersectionObserver" in window)) return;
-    const seen = new WeakSet<Element>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          e.target.classList.add("in");
-          io.unobserve(e.target);
-        }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
-    );
-    const scan = () => {
-      document.querySelectorAll("[data-reveal]:not(.in)").forEach((el) => {
-        if (seen.has(el)) return;
-        seen.add(el);
-        const box = el.getBoundingClientRect();
-        if (!root.classList.contains("reveal-ready") && box.top < window.innerHeight && box.bottom > 0) el.classList.add("in");
-        else io.observe(el);
+    let last = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      last = Date.now();
+      clearTimeout(timer);
+      timer = undefined;
+      const limit = window.innerHeight * 0.94;
+      document.querySelectorAll<HTMLElement>("[data-reveal]:not(.in)").forEach((el) => {
+        if (el.getBoundingClientRect().top < limit) el.classList.add("in");
       });
     };
-    scan();
+    // Runs at most every 80 ms while scrolling, plus once after scrolling stops.
+    const schedule = () => {
+      if (Date.now() - last > 80) check();
+      else if (!timer) timer = setTimeout(check, 90);
+    };
+    // First paint: show what is already on screen before hiding the rest, so nothing flashes.
+    document.querySelectorAll<HTMLElement>("[data-reveal]:not(.in)").forEach((el) => {
+      if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add("in");
+    });
     root.classList.add("reveal-ready");
-    const mo = new MutationObserver(scan);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const mo = new MutationObserver(schedule);
     mo.observe(document.body, { childList: true, subtree: true });
+    const safety = setInterval(check, 1200);
     return () => {
-      io.disconnect();
+      clearTimeout(timer);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
       mo.disconnect();
+      clearInterval(safety);
     };
   }, [path]);
   return null;

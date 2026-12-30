@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HotelResults } from "./results";
 
-export const metadata: Metadata = { title: "Hotels", description: "Preview of hotel booking on Book by Broget AI.", robots: { index: false } };
+export const metadata: Metadata = { title: "Hotels", description: "Hotels across India on Book by Broget AI.", robots: { index: false } };
 
 export default function HotelsPage() {
   return (

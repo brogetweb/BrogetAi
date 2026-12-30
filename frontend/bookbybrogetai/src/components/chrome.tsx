@@ -119,7 +119,7 @@ export function Header() {
 /** Main sections. Each product has its own accent so it is easy to tell where you are. */
 const NAV: { href: string; label: string; icon: IconName; text: string; tint: string; soon?: boolean }[] = [
   { href: "/", label: "Flights", icon: "plane", text: "text-brand", tint: "bg-[#eaf0ff]" },
-  { href: "/hotels", label: "Hotels", icon: "hotel", text: "text-[#7c3aed]", tint: "bg-[#f1eaff]", soon: true },
+  { href: "/hotels", label: "Hotels", icon: "hotel", text: "text-[#7c3aed]", tint: "bg-[#f1eaff]" },
   { href: "/bus", label: "Bus", icon: "bus", text: "text-[#059669]", tint: "bg-[#e6f7f0]" },
   { href: "/trips", label: "My trips", icon: "suitcase", text: "text-[#c2410c]", tint: "bg-[#fff1e8]" },
 ];
@@ -131,13 +131,13 @@ export function Footer() {
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 py-12 md:grid-cols-[1.6fr_1fr_1fr] md:px-4">
         <div className="col-span-2 md:col-span-1">
           <Logo light />
-          <p className="mt-4 max-w-sm text-sm leading-6">Flights, buses and soon hotels. Create your profile once, then book in a few taps and keep every trip in one place.</p>
+          <p className="mt-4 max-w-sm text-sm leading-6">Flights, buses and hotels. Create your profile once, then book in a few taps and keep every trip in one place.</p>
           <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/80">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1.5"><Icon name="shield" size={13} className="text-emerald-400" />Payments by Razorpay</span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1.5"><Icon name="bolt" size={13} className="text-sky-400" />Instant e-tickets</span>
           </div>
         </div>
-        <FooterLinks title="Book" links={[["/", "Search flights"], ["/bus", "Bus tickets"], ["/hotels", "Hotels (soon)"], ["/trips", "My trips"], ["/profile", "My profile"]]} />
+        <FooterLinks title="Book" links={[["/", "Search flights"], ["/bus", "Bus tickets"], ["/hotels", "Hotels"], ["/trips", "My trips"], ["/profile", "My profile"]]} />
         <FooterLinks title="Company" links={[["https://www.brogetai.com", "Broget AI"], ["https://www.brogetai.com/terms", "Terms"], ["https://www.brogetai.com/privacy", "Privacy"]]} />
       </div>
       <div className="border-t border-white/10">

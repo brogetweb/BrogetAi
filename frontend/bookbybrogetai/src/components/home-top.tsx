@@ -10,15 +10,15 @@ import { BusesNow } from "@/components/available-buses";
 import { HeroDeal } from "@/components/hero-deal";
 import { HomeFlights } from "@/components/home-flights";
 import { HomeSearch } from "@/components/home-search";
-import { SampleNotice, Stars } from "@/components/hotel-bits";
+import { HotelPhoto, HotelTestNotice, Stars } from "@/components/hotel-bits";
 import { Icon } from "@/components/icons";
 import { inr, localDay } from "@/lib/api";
 import { useHomeTab, type Product } from "@/lib/home-tab";
-import { searchHotels, stayFromParams, stayQuery, type Hotel } from "@/lib/hotels";
+import { nightsOf, priceStay, searchHotels, stayFromParams, stayQuery, type HotelSearchResult } from "@/lib/hotels";
 
 const heroes: Record<Product, { photo: StaticImageData; focus: string; title: string; copy: string }> = {
   flights: { photo: wingPhoto, focus: "object-[70%_40%]", title: "Fly anywhere in India at honest fares.", copy: "Compare every major airline in one search, pick the time that suits you and see the full price before you pay." },
-  hotels: { photo: hotelPhoto, focus: "object-center", title: "Find a stay that feels right.", copy: "Compare rooms, photos and prices in cities across India. Hotel booking opens soon." },
+  hotels: { photo: hotelPhoto, focus: "object-center", title: "Find a stay that feels right.", copy: "Compare rooms, photos and prices in cities across India, and see the full price before you pay." },
   bus: { photo: busPhoto, focus: "object-center", title: "Bus tickets across India, seat by seat.", copy: "Search 18,000 cities and towns, compare operators and pick your exact seat on the map." },
 };
 
@@ -57,7 +57,7 @@ export function HomeTop({ trust, flightsOnly }: { trust: ReactNode; flightsOnly:
             <div className="rise mt-8 min-h-7 [--d:220ms]">
               {tab === "flights" ? <HeroDeal /> : (
                 <Link href={tab === "bus" ? "/bus" : "/hotels"} className="group inline-flex items-center gap-3 border-l-2 border-sun pl-4 text-sm font-medium text-white/85 hover:text-white sm:text-base">
-                  {tab === "bus" ? "See all buses" : "See sample hotels"}<Icon name="arrow" size={18} className="transition group-hover:translate-x-1" />
+                  {tab === "bus" ? "See all buses" : "See hotels in Goa"}<Icon name="arrow" size={18} className="transition group-hover:translate-x-1" />
                 </Link>
               )}
             </div>
@@ -74,39 +74,42 @@ export function HomeTop({ trust, flightsOnly }: { trust: ReactNode; flightsOnly:
   );
 }
 
-const badges: Record<Product, string> = { flights: "Live fares from every major airline", hotels: "Preview", bus: "18,000+ cities and towns" };
+const badges: Record<Product, string> = { flights: "Live fares from every major airline", hotels: "Hotels across India", bus: "18,000+ cities and towns" };
 
 function HomeHotels() {
   const [stay] = useState(() => stayFromParams(new URLSearchParams(), localDay(0)));
-  const [hotels, setHotels] = useState<Hotel[] | null>(null);
+  const [found, setFound] = useState<HotelSearchResult | null | false>(null);
   useEffect(() => {
     let live = true;
-    searchHotels(stay).then((list) => live && setHotels(list), () => live && setHotels([]));
+    searchHotels(stay).then((r) => live && setFound(r), () => live && setFound(false));
     return () => {
       live = false;
     };
   }, [stay]);
+  const nights = nightsOf(stay);
+  // Nothing to show is better than an error box on the home page.
+  if (found === false || (found && !found.hotels.length)) return null;
   return (
     <section className="mx-auto max-w-6xl px-4 pt-14">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-2xl font-extrabold sm:text-3xl">Hotels in {stay.city}</h2>
+        <h2 className="text-2xl font-extrabold sm:text-3xl">Hotels in {stay.name}</h2>
         <Link href={`/hotels?${stayQuery(stay)}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline">See all hotels <Icon name="arrow" size={15} /></Link>
       </div>
-      <div className="mt-4"><SampleNotice /></div>
+      {found ? <div className="mt-4"><HotelTestNotice environment={found.environment} /></div> : null}
       <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {hotels === null
+        {found === null
           ? [0, 1, 2].map((i) => <li key={i} className="h-[300px] skeleton rounded-2xl" />)
-          : hotels.slice(0, 6).map((h, i) => (
+          : found.hotels.slice(0, 6).map((h, i) => (
               <li key={h.id} className="rise" style={{ "--d": `${i * 60}ms` } as React.CSSProperties}>
-                <Link href={`/hotels/${h.id}?${stayQuery(stay)}`} className="lift group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white hover:border-brand/50">
-                  <span className="relative block aspect-[16/9] overflow-hidden"><Image src={h.photos[0]} alt="" fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-700 group-hover:scale-105" /></span>
+                <Link href={`/hotels/${encodeURIComponent(h.id)}?search=${encodeURIComponent(found.searchId)}&${stayQuery(stay)}`} className="lift group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white hover:border-brand/50">
+                  <span className="relative block aspect-[16/9] overflow-hidden bg-soft"><HotelPhoto src={h.photo} seed={h.id} className="absolute inset-0 transition duration-700 group-hover:scale-105" /></span>
                   <span className="flex flex-1 items-end justify-between gap-3 p-4">
                     <span className="min-w-0 self-start">
                       <Stars count={h.stars} />
                       <span className="mt-1 block font-display font-extrabold">{h.name}</span>
-                      <span className="block text-xs text-muted">{h.area}, {h.city}</span>
+                      <span className="line-clamp-1 block text-xs text-muted">{h.address || h.city}</span>
                     </span>
-                    <span className="shrink-0 text-right"><b className="block font-display text-xl font-extrabold">{inr(h.price)}</b><span className="text-xs text-muted">per night</span></span>
+                    <span className="shrink-0 text-right"><b className="block font-display text-xl font-extrabold">{inr(Math.round(priceStay(h.total).total / nights))}</b><span className="text-xs text-muted">per night</span></span>
                   </span>
                 </Link>
               </li>

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRequireAuth } from "@/components/chrome";
-import { CheckoutTop, ContactFields, Step, StepFooter, Steps, SummaryRow, TotalRow, changeStyle } from "@/components/checkout";
+import { CheckoutTop, ContactFields, Step, StepFooter, Steps, SummaryRow, TotalRow, TrustRow, changeStyle } from "@/components/checkout";
+import { AirlineBadge } from "@/components/flight-card";
 import { Icon } from "@/components/icons";
 import { MobileBar } from "@/components/mobile-bar";
 import { checkout, cityOf, demoPay, digitsPhone, inr, picked, quote, sectorOf, trips, type Order, type Quote, type Traveller } from "@/lib/api";
@@ -139,9 +140,18 @@ function Booking({ user }: { user: Traveller }) {
 
   return (
     <div className="pb-32 lg:pb-12">
-      <CheckoutTop back={back} backLabel="All flights" title={`${cityOf(f.fromCode)} to ${cityOf(f.toCode)}`} detail={`${date} · ${f.depart} · ${f.airlineName}`} />
+      <CheckoutTop back={back} backLabel="All flights" title={`${cityOf(f.fromCode)} to ${cityOf(f.toCode)}`} detail={`${date} · ${f.depart} · ${f.airlineName}`} steps={["Flight", "Travellers", "Payment"]} current={paying ? 2 : 1} />
 
       <div className="mx-auto grid max-w-6xl gap-5 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+        <div className="rise mb-4 flex items-center gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-[0_14px_34px_-28px_rgba(11,22,48,.35)] lg:hidden">
+          <AirlineBadge code={f.airlineCode} />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 font-display text-base font-extrabold"><span>{f.depart}</span><span className="h-px w-5 bg-brand/30" /><Icon name="plane" size={13} className="rotate-45 text-brand" /><span className="h-px w-5 bg-brand/30" /><span>{f.arrive}</span></p>
+            <p className="truncate text-xs text-muted">{f.fromCode} to {f.toCode} · {f.airlineName} {f.flightNumber} · {f.stops ? `${f.stops} stop` : "Non-stop"}</p>
+          </div>
+          <a href="#fare" className="shrink-0 text-right"><span className="block text-[11px] text-muted">Total</span><span className="block font-display font-extrabold">{price ? inr(price.total) : "…"}</span></a>
+        </div>
         <form id="booking" onSubmit={submit} noValidate className="min-w-0">
           <Steps>
             <Step number={1} title="Flight" state="done" summary={`${f.airlineName} ${f.airlineCode} ${f.flightNumber}, ${f.depart} to ${f.arrive}`} change={locked ? null : <Link href={back} aria-label="Change flight" className={changeStyle}>Change</Link>} />
@@ -157,7 +167,7 @@ function Booking({ user }: { user: Traveller }) {
                 {pax.map((p, i) => (
                   <div key={i} className="grid gap-x-3 gap-y-2 px-4 py-4 sm:grid-cols-[170px_minmax(0,1fr)] sm:px-5">
                     <div role="group" aria-label={`Title, adult ${i + 1}`}>
-                      <span className="label">Adult {i + 1}</span>
+                      <span className="label flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-[#eaf0ff] text-[11px] font-extrabold text-brand">{i + 1}</span>Adult {i + 1}{i === 0 ? <span className="font-normal text-subtle">(you)</span> : null}</span>
                       <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-soft p-1">
                         {["Mr", "Ms", "Mrs"].map((t) => (
                           <button key={t} type="button" aria-pressed={p.title === t} onClick={() => setPax(pax.map((x, j) => (j === i ? { ...x, title: t } : x)))} className={`rounded-lg py-2.5 text-sm font-semibold transition ${p.title === t ? "bg-white text-brand shadow-sm" : "text-muted hover:text-ink"}`}>{t}</button>
@@ -201,11 +211,14 @@ function Booking({ user }: { user: Traveller }) {
             </Step>
           </Steps>
         </form>
+        <TrustRow />
+        </div>
 
-        <aside className="h-fit overflow-hidden rounded-2xl border border-line bg-white lg:sticky lg:top-24">
+        <aside id="fare" className="h-fit scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_14px_34px_-28px_rgba(11,22,48,.35)] lg:sticky lg:top-24">
+          <div aria-hidden className="h-1.5 bg-[linear-gradient(90deg,#3a74ff,#0ea5e9,#ff8a3d)]" />
           <div className="p-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-soft font-display text-sm font-extrabold text-brand">{f.airlineCode}</span>
+              <AirlineBadge code={f.airlineCode} />
               <div className="min-w-0">
                 <h2 className="text-[15px] font-extrabold leading-tight">{f.airlineName}</h2>
                 <p className="mt-0.5 text-xs text-muted">{f.airlineCode} {f.flightNumber} · {cabins[pick.search.cabin] ?? "Economy"}</p>

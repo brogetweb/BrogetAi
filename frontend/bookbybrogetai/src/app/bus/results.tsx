@@ -8,6 +8,7 @@ import busPhoto from "../../../public/images/bus.jpg";
 import { AvailableNow, Chip, useAvailable } from "@/components/available-buses";
 import { BusPhoto, BusTestNotice, BusTimes } from "@/components/bus-bits";
 import { BusSearchForm } from "@/components/bus-search-form";
+import { SearchSummary } from "@/components/search-summary";
 import { Icon, type IconName } from "@/components/icons";
 import { inr, localDay } from "@/lib/api";
 import { busQuery, clock, niceDay, readBusQuery, searchBuses, type Bus, type BusQuery, type BusSearch } from "@/lib/bus";
@@ -143,7 +144,9 @@ function Results({ query }: { query: BusQuery }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-12 pt-5">
-      <BusSearchForm initial={query} compact />
+      <SearchSummary icon="bus" from={query.from.name} to={query.to.name} detail={niceDay(query.date)}>
+        <BusSearchForm initial={query} compact />
+      </SearchSummary>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">{from} to {to}</h1>

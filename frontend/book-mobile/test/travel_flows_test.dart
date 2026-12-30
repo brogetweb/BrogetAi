@@ -1,15 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:broget_book/bus_api.dart';
-import 'package:broget_book/bus_checkout.dart';
-import 'package:broget_book/bus_results.dart';
-import 'package:broget_book/bus_search.dart';
-import 'package:broget_book/bus_seats.dart';
-import 'package:broget_book/hotel_search.dart';
-import 'package:broget_book/shell.dart';
-import 'package:broget_book/theme.dart';
+import 'package:broget_book/features/bus/data/models/bus_models.dart';
+import 'package:broget_book/features/bus/presentation/pages/bus_checkout_page.dart';
+import 'package:broget_book/features/bus/presentation/pages/bus_results_page.dart';
+import 'package:broget_book/features/bus/presentation/pages/bus_search_page.dart';
+import 'package:broget_book/features/bus/presentation/pages/bus_seats_page.dart';
+import 'package:broget_book/features/hotels/presentation/pages/hotel_search_page.dart';
+import 'package:broget_book/app/shell/book_shell.dart';
+import 'package:broget_book/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Renders the bus and hotel screens on a phone-sized surface. Any layout overflow fails the test.
@@ -17,7 +18,11 @@ Future<void> _phone(WidgetTester tester, Widget page, {Size size = const Size(39
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(theme: bookTheme(), home: page));
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(theme: bookTheme(), home: page),
+    ),
+  );
 }
 
 Future<void> _settle(WidgetTester tester, [int ms = 1500]) async {
@@ -52,7 +57,14 @@ void main() {
     final map = _fixture();
     await _phone(
       tester,
-      BusSeatsPage(searchId: 'x', bus: map.bus, from: const BusCity('5', 'Vijayawada'), to: const BusCity('3', 'Hyderabad'), date: DateTime(2026, 12, 26), preloaded: map),
+      BusSeatsPage(
+        searchId: 'x',
+        bus: map.bus,
+        from: const BusCity('5', 'Vijayawada'),
+        to: const BusCity('3', 'Hyderabad'),
+        date: DateTime(2026, 12, 26),
+        preloaded: map,
+      ),
     );
     await _settle(tester);
     expect(find.text('Lower deck'), findsOneWidget);
@@ -70,7 +82,14 @@ void main() {
     final seats = map.seats.where((s) => s.available).take(2).toList();
     await _phone(
       tester,
-      BusCheckoutPage(searchId: 'x', map: map, seats: seats, from: const BusCity('5', 'Vijayawada'), to: const BusCity('3', 'Hyderabad'), date: DateTime(2026, 12, 26)),
+      BusCheckoutPage(
+        searchId: 'x',
+        map: map,
+        seats: seats,
+        from: const BusCity('5', 'Vijayawada'),
+        to: const BusCity('3', 'Hyderabad'),
+        date: DateTime(2026, 12, 26),
+      ),
       size: const Size(360, 740),
     );
     await _settle(tester);
@@ -86,7 +105,19 @@ void main() {
     final map = _fixture();
     final buses = [
       map.bus,
-      BusTrip.fromJson({'id': '9', 'operator': 'Night Rider Travels', 'type': 'AC Sleeper (2+1)', 'ac': true, 'sleeper': true, 'seater': false, 'depart': '10:45 PM', 'arrive': '06:10 AM', 'durationMinutes': 445, 'seatsLeft': 5, 'fromPrice': 1299}),
+      BusTrip.fromJson({
+        'id': '9',
+        'operator': 'Night Rider Travels',
+        'type': 'AC Sleeper (2+1)',
+        'ac': true,
+        'sleeper': true,
+        'seater': false,
+        'depart': '10:45 PM',
+        'arrive': '06:10 AM',
+        'durationMinutes': 445,
+        'seatsLeft': 5,
+        'fromPrice': 1299,
+      }),
     ];
     await _phone(
       tester,
