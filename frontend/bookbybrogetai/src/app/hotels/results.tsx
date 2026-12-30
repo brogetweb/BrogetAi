@@ -8,7 +8,7 @@ import { FacilityChips, HotelPhoto, HotelTestNotice, Stars, amenityIcon, tidyAdd
 import { HotelSearchForm } from "@/components/hotel-search-form";
 import { Icon } from "@/components/icons";
 import { inr, localDay } from "@/lib/api";
-import { guestsLabel, nightsOf, niceTime, priceStay, searchHotels, shortDay, stayFromParams, stayQuery, type HotelCard, type HotelSearchResult, type StaySearch } from "@/lib/hotels";
+import { getHotel, guestsLabel, nightsOf, niceTime, priceStay, searchHotels, shortDay, stayFromParams, stayQuery, type HotelCard, type HotelSearchResult, type StaySearch } from "@/lib/hotels";
 
 type Sort = "low" | "high" | "stars";
 const sorts: [Sort, string][] = [["low", "Lowest price"], ["high", "Highest price"], ["stars", "Star rating"]];
@@ -280,8 +280,10 @@ function HotelRow({ hotel: h, search, searchId, best, eager }: { hotel: HotelCar
   const nights = nightsOf(search);
   const total = priceStay(h.total).total;
   const href = `/hotels/${encodeURIComponent(h.id)}?search=${encodeURIComponent(searchId)}&${stayQuery(search)}`;
+  // Rooms load while the pointer is on the card, so the hotel page usually opens with them ready.
+  const warm = () => void getHotel(searchId, h.id).catch(() => undefined);
   return (
-    <article className="group relative grid overflow-hidden rounded-2xl border border-line bg-white shadow-[0_14px_34px_-32px_rgba(11,22,48,.5)] transition duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_22px_44px_-26px_rgba(11,22,48,.45)] motion-reduce:transition-none sm:grid-cols-[250px_minmax(0,1fr)]">
+    <article onMouseEnter={warm} onTouchStart={warm} onFocus={warm} className="group relative grid overflow-hidden rounded-2xl border border-line bg-white shadow-[0_14px_34px_-32px_rgba(11,22,48,.5)] transition duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_22px_44px_-26px_rgba(11,22,48,.45)] motion-reduce:transition-none sm:grid-cols-[250px_minmax(0,1fr)]">
       <div className="relative h-48 overflow-hidden bg-soft sm:h-auto sm:min-h-[210px]">
         <HotelPhoto src={h.photo} alt="" eager={eager} className="absolute inset-0 transition duration-500 group-hover:scale-105 motion-reduce:transition-none" />
         {best ? <span className="absolute left-3 top-3 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white shadow">Lowest price</span> : null}

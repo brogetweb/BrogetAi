@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { DateCell } from "@/components/date-cell";
 import { PickerCell } from "@/components/picker-cell";
 import { localDay } from "@/lib/api";
-import { busQuery, findCities, type BusQuery, type City } from "@/lib/bus";
+import { busQuery, findCities, searchBuses, type BusQuery, type City } from "@/lib/bus";
 
 /** City tile that searches the operator's full list of cities and towns on our server. */
 function BusCityCell({ label, city, onChange, compact, className }: { label: string; city: City; onChange: (city: City) => void; compact: boolean; className?: string }) {
@@ -59,6 +59,8 @@ export function BusSearchForm({ initial, compact = false }: { initial?: BusQuery
     event.preventDefault();
     if (trip.from.id === trip.to.id) return setError("From and To can't be the same city.");
     setError("");
+    // Start loading now; the results page picks up the same request instead of waiting to open first.
+    void searchBuses(trip.from.id, trip.to.id, trip.date).catch(() => undefined);
     router.push(`/bus?${busQuery(trip)}`);
   }
 

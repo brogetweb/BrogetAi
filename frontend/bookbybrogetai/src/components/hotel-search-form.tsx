@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { DateCell } from "@/components/date-cell";
 import { PickerCell, type PickerOption } from "@/components/picker-cell";
 import { localDay } from "@/lib/api";
-import { addDays, findPlaces, guestsLabel, popularPlaces, stayQuery, type Place, type StaySearch } from "@/lib/hotels";
+import { addDays, findPlaces, searchHotels, guestsLabel, popularPlaces, stayQuery, type Place, type StaySearch } from "@/lib/hotels";
 
 const parties: PickerOption[] = [[1, 1], [1, 2], [1, 3], [2, 2], [2, 3], [2, 4], [3, 6], [4, 8]].map(([rooms, adults]) => ({
   value: `${rooms}-${adults}`,
@@ -69,6 +69,8 @@ export function HotelSearchForm({ initial, compact = false }: { initial?: StaySe
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    // Start loading now; the results page picks up the same request instead of waiting to open first.
+    void searchHotels(stay).catch(() => undefined);
     router.push(`/hotels?${stayQuery(stay)}`);
   }
 

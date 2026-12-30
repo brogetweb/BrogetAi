@@ -548,3 +548,19 @@ export const inr = (n: number) => {
   const v = Number(n || 0);
   return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
 };
+
+const remembered = new Map<string, { at: number; value: Promise<unknown> }>();
+
+/**
+ * Keeps an answer in memory for `ms`, so going back to a results page, or a search started from the
+ * form before the page opens, never loads twice. Failed answers are forgotten at once.
+ */
+export function remember<T>(key: string, ms: number, load: () => Promise<T>): Promise<T> {
+  const hit = remembered.get(key);
+  if (hit && Date.now() - hit.at < ms) return hit.value as Promise<T>;
+  const value = load();
+  remembered.set(key, { at: Date.now(), value });
+  value.catch(() => remembered.get(key)?.value === value && remembered.delete(key));
+  if (remembered.size > 60) remembered.delete(remembered.keys().next().value!);
+  return value;
+}

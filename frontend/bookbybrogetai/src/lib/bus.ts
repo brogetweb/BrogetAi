@@ -1,4 +1,4 @@
-import { call, savePdf, send, type RazorpaySuccess } from "@/lib/api";
+import { call, remember, savePdf, send, type RazorpaySuccess } from "@/lib/api";
 
 export type City = { id: string; name: string };
 export type Stop = { id: string; name: string; address: string; landmark: string; contact: string; time: string };
@@ -69,7 +69,8 @@ export function findCities(text: string) {
   return hit;
 }
 
-export const searchBuses = (from: string, to: string, date: string) => post<BusSearch>("/search", { from, to, date });
+/** Reused for 5 minutes, so going back to the list does not load it again. Seats are always read live. */
+export const searchBuses = (from: string, to: string, date: string) => remember(`bus:${from}:${to}:${date}`, 5 * 60_000, () => post<BusSearch>("/search", { from, to, date }));
 export const availableBuses = () => call<AvailableBuses>("/book/bus/available");
 export const getSeatMap = (searchId: string, busId: string) => post<SeatMap>("/seat-map", { searchId, busId });
 export const holdSeats = (body: { searchId: string; busId: string; boardingId?: string; droppingId?: string; passengers: Passenger[]; mobile: string; expectedFare: number }) => post<BusOrder>("/checkout", body, true);

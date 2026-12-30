@@ -67,12 +67,12 @@ function niceDuration(value: string) {
 }
 
 /** One compact flight row: airline, times, price and Book on a single line (two short lines on mobile). */
-export function FlightCard({ flight: f, onBook, lowest = false, index = 0 }: { flight: Flight; onBook: () => void; lowest?: boolean; index?: number }) {
+export function FlightCard({ flight: f, onBook, lowest = false, index = 0, className = "" }: { flight: Flight; onBook: () => void; lowest?: boolean; index?: number; className?: string }) {
   const plus = daysLater(f);
   const via = (f.segments ?? []).slice(0, -1).map((s) => s.destination).filter(Boolean).join(", ");
   const bags = [f.cabinBaggage && `Cabin ${f.cabinBaggage}`, f.checkInBaggage && `Check-in ${f.checkInBaggage}`].filter(Boolean).join(" · ");
   return (
-    <article style={{ "--d": `${Math.min(index, 12) * 35}ms` } as React.CSSProperties} className={`rise group grid grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 gap-y-2 rounded-xl border bg-white px-4 py-3.5 transition duration-300 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_18px_34px_-22px_rgba(11,22,48,.5)] ${lowest ? "border-emerald-300" : "border-line"} md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1fr)_auto] md:gap-6 md:px-5`}>
+    <article style={{ "--d": `${Math.min(index, 12) * 35}ms` } as React.CSSProperties} className={`rise group grid grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 gap-y-2 rounded-xl border bg-white px-4 py-3.5 transition duration-300 hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-[0_18px_34px_-22px_rgba(11,22,48,.5)] ${lowest ? "border-emerald-300" : "border-line"} md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_minmax(0,1fr)_auto] md:gap-6 md:px-5 ${className}`}>
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 md:col-start-auto md:row-start-auto">
         <AirlineBadge code={f.airlineCode} />
         <div className="min-w-0">

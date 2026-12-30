@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, ConflictException, GoneException, Injectable } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, GoneException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { bosDate, indiaNow } from '../bus/bus-time';
 import { BosHotelClient, field } from './bos-hotel.client';
@@ -48,7 +48,12 @@ type StoredDetail = { at: number; detail: HotelDetail; plans: Map<string, string
 const SEARCH_FRESH_MS = 5 * 60_000;
 /** A traveller can keep using a result page this long; room prices are always read live before booking. */
 const SEARCH_KEEP_MS = 30 * 60_000;
-const DETAIL_FRESH_MS = 2 * 60_000;
+/** Shown at once while a fresh copy loads behind it. Room prices are always read live before booking. */
+const SEARCH_SERVE_MS = 15 * 60_000;
+/** The stay the website offers first (a week out, two nights, two adults) is searched ahead this often. */
+const WARM_EVERY_MS = 12 * 60_000;
+const WARM_CITIES = 8;
+const DETAIL_FRESH_MS = 5 * 60_000;
 const PLACES_FRESH_MS = 24 * 3_600_000;
 /** BOS sends the first few hotels, then the rest through HotelSearchMore. */
 const MAX_MORE_PAGES = 6;
@@ -73,13 +78,59 @@ export const POPULAR_PLACES: HotelPlace[] = [
 ].map(([name, label]) => ({ key: 'City' as const, label, name, region: regionOf(label) }));
 
 @Injectable()
-export class HotelService {
+export class HotelService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(HotelService.name);
+  private warmTimers: NodeJS.Timeout[] = [];
+  private warming: Promise<void> | null = null;
   private readonly places = new Map<string, { at: number; rows: HotelPlace[] }>();
   private readonly searches = new Map<string, StoredSearch>();
   private readonly searching = new Map<string, Promise<StoredSearch>>();
   private readonly details = new Map<string, StoredDetail>();
 
   constructor(private readonly bos: BosHotelClient) {}
+
+  onModuleInit() {
+    this.warmTimers = [setTimeout(() => void this.warm(), 15_000), setInterval(() => void this.warm(), WARM_EVERY_MS)];
+  }
+
+  onModuleDestroy() {
+    for (const t of this.warmTimers) clearTimeout(t);
+  }
+
+  /** Searches the popular cities for the website's first stay, two at a time, so the first visitor does not wait. */
+  private warm() {
+    if (this.warming) return this.warming;
+    const checkIn = addDays(indiaNow().date, 7);
+    const queue = POPULAR_PLACES.slice(0, WARM_CITIES).map((p) => this.stayOf({ key: 'City', place: p.label, checkIn, checkOut: addDays(checkIn, 2), rooms: [{ adults: 2 }] }));
+    const worker = async () => {
+      for (let stay = queue.shift(); stay; stay = queue.shift()) {
+        const id = JSON.stringify(stay);
+        const hit = this.latest(id);
+        if (hit && Date.now() - hit.at < SEARCH_FRESH_MS) continue;
+        await this.load(id, stay, true).catch(() => undefined);
+      }
+    };
+    this.warming = Promise.all([worker(), worker()])
+      .then(() => undefined)
+      .catch((error: unknown) => this.logger.warn(`Hotel warm-up failed: ${String(error)}`))
+      .finally(() => (this.warming = null));
+    return this.warming;
+  }
+
+  private latest(id: string) {
+    return [...this.searches.values()].reverse().find((s) => JSON.stringify(s.stay) === id && Date.now() - s.at < SEARCH_SERVE_MS) ?? null;
+  }
+
+  private load(id: string, stay: Stay, quiet = false) {
+    const running = this.searching.get(id) ?? this.runSearch(stay, quiet).finally(() => this.searching.delete(id));
+    this.searching.set(id, running);
+    return running;
+  }
+
+  private stayOf(input: { key: 'City' | 'Hotel'; place: string; checkIn: string; checkOut: string; rooms: StayRoom[] }): Stay {
+    const nights = Math.round((Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000);
+    return { key: input.key, place: input.place.trim(), name: input.place.split(',')[0].trim(), checkIn: input.checkIn, checkOut: input.checkOut, nights, rooms: input.rooms.map((r) => ({ adults: r.adults })) };
+  }
 
   environment() {
     return this.bos.environment();
@@ -115,22 +166,17 @@ export class HotelService {
     const last = addDays(today, 365);
     if (!isDay(input.checkIn) || input.checkIn < today || input.checkIn > last) throw new BadRequestException('Choose a check-in date within the next year.');
     if (!isDay(input.checkOut) || input.checkOut <= input.checkIn) throw new BadRequestException('Check-out has to be after check-in.');
-    const nights = Math.round((Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000);
-    if (nights > 30) throw new BadRequestException('You can book up to 30 nights at a time.');
-    const stay: Stay = { key: input.key, place: input.place.trim(), name: input.place.split(',')[0].trim(), checkIn: input.checkIn, checkOut: input.checkOut, nights, rooms: input.rooms.map((r) => ({ adults: r.adults })) };
+    const stay = this.stayOf(input);
+    if (stay.nights > 30) throw new BadRequestException('You can book up to 30 nights at a time.');
 
     const id = JSON.stringify(stay);
-    const hit = [...this.searches.values()].reverse().find((s) => JSON.stringify(s.stay) === id && Date.now() - s.at < SEARCH_FRESH_MS);
-    let found = hit ?? null;
-    if (!found) {
-      const running = this.searching.get(id) ?? this.runSearch(stay).finally(() => this.searching.delete(id));
-      this.searching.set(id, running);
-      found = await running;
-    }
+    let found = this.latest(id);
+    if (found && Date.now() - found.at > SEARCH_FRESH_MS) this.load(id, stay, true).catch(() => undefined);
+    if (!found) found = await this.load(id, stay);
     return { searchId: found.id, environment: this.bos.environment(), stay: found.stay, hotels: found.hotels };
   }
 
-  private async runSearch(stay: Stay) {
+  private async runSearch(stay: Stay, quiet = false) {
     const result = await this.bos.call('HotelSearch', {
       CheckInDate: bosDate(stay.checkIn),
       CheckOutDate: bosDate(stay.checkOut),
@@ -139,7 +185,7 @@ export class HotelService {
       Origin: stay.place,
       RoomCount: stay.rooms.length,
       TravelType: 0,
-    });
+    }, 60_000, quiet);
     if (!result.ok && !(result.kind === 'rejected' && /no hotel|not available|no (record|data|result)|not found/i.test(result.message))) {
       throw new BadGatewayException('Hotels could not be loaded right now. Please try again in a few minutes.');
     }

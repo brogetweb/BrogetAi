@@ -1,4 +1,4 @@
-import { call, type RazorpaySuccess } from "@/lib/api";
+import { call, remember, type RazorpaySuccess } from "@/lib/api";
 
 /** Only "production" sells real rooms. "uat" is the supplier's test system and takes no money. */
 export type Environment = "uat" | "production";
@@ -106,8 +106,13 @@ export function roomsOf(s: Pick<StaySearch, "rooms" | "adults">) {
   return Array.from({ length: s.rooms }, (_, i) => ({ adults: Math.floor(s.adults / s.rooms) + (i < s.adults % s.rooms ? 1 : 0) }));
 }
 
-export const searchHotels = (s: StaySearch) => post<HotelSearchResult>("/search", { key: "City", place: s.place, checkIn: s.checkIn, checkOut: s.checkOut, rooms: roomsOf(s) }, false, 60_000);
-export const getHotel = (searchId: string, hotelId: string) => post<HotelView>("/details", { searchId, hotelId });
+/** Results stay usable on the server for 30 minutes; we reuse them here for 5. */
+export const searchHotels = (s: StaySearch) => {
+  const body = { key: "City", place: s.place, checkIn: s.checkIn, checkOut: s.checkOut, rooms: roomsOf(s) };
+  return remember(`hotels:${JSON.stringify(body)}`, 5 * 60_000, () => post<HotelSearchResult>("/search", body, false, 60_000));
+};
+/** Also called when a hotel card is hovered or touched, so its rooms are ready when it opens. */
+export const getHotel = (searchId: string, hotelId: string) => remember(`hotel:${searchId}:${hotelId}`, 2 * 60_000, () => post<HotelView>("/details", { searchId, hotelId }));
 export const holdRoom = (body: { searchId: string; hotelId: string; planId: string; rooms: { adults: Guest[] }[]; mobile: string; address: string; pinCode: string; pan?: string; requests?: string; expectedFare: number }) => post<HotelOrder>("/checkout", body, true, SLOW_MS);
 export const confirmTestHotel = (id: string) => post<HotelOrder>(`${orderPath(id)}/confirm-test`, {}, true, SLOW_MS);
 export const verifyHotelPayment = (id: string, result: RazorpaySuccess) => post<HotelOrder>(`${orderPath(id)}/razorpay/verify`, result, true, SLOW_MS);

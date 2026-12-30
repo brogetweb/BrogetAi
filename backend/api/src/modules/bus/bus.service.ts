@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, ConflictException, GoneException, Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, GoneException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { BosBusClient } from './bos-bus.client';
 import { AVAILABLE_ROUTES, POPULAR_BUS_CITIES } from './bus-cities';
@@ -42,6 +42,13 @@ export type BusOffer = {
 type StoredSearch = { id: string; at: number; searchKey: string; date: string; from: BusCity; to: BusCity; offers: BusOffer[]; keys: Map<string, string> };
 
 const SEARCH_FRESH_MS = 3 * 60_000;
+/**
+ * A result this old is still shown at once while a fresh copy loads in the background, so a
+ * traveller never waits ten seconds for BOS. Seats and prices are read live on the seat map.
+ */
+const SEARCH_SERVE_MS = 15 * 60_000;
+/** Popular routes are searched ahead of time this often, so most searches answer from memory. */
+const WARM_EVERY_MS = 10 * 60_000;
 /** A traveller can keep using a result page this long; the seat map itself is always read live. */
 const SEARCH_KEEP_MS = 30 * 60_000;
 const CITIES_FRESH_MS = 24 * 3_600_000;
@@ -58,7 +65,7 @@ const ALSO: Record<string, string> = {
 };
 
 @Injectable()
-export class BusService {
+export class BusService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BusService.name);
   private cities: { at: number; rows: BusCity[]; byId: Map<string, string> } | null = null;
   private citiesLoading: Promise<void> | null = null;
@@ -69,7 +76,30 @@ export class BusService {
   private availableAt = 0;
   private availableRunning: Promise<void> | null = null;
 
+  private warmTimers: NodeJS.Timeout[] = [];
+
   constructor(private readonly bos: BosBusClient) {}
+
+  onModuleInit() {
+    if (this.bos.environment() === 'mock') return;
+    this.warmTimers = [setTimeout(() => this.warm(), 5_000), setInterval(() => this.warm(), WARM_EVERY_MS)];
+  }
+
+  onModuleDestroy() {
+    for (const t of this.warmTimers) clearTimeout(t);
+  }
+
+  /** Checks the popular routes once; does nothing while a check is already running. */
+  private warm() {
+    if (this.availableRunning) return this.availableRunning;
+    this.availableRunning = this.checkRoutes()
+      .catch((error: unknown) => this.logger.warn(`Available buses check failed: ${String(error)}`))
+      .finally(() => {
+        this.availableAt = Date.now();
+        this.availableRunning = null;
+      });
+    return this.availableRunning;
+  }
 
   async findCities(query: string) {
     const q = query.trim().toLowerCase();
@@ -102,14 +132,7 @@ export class BusService {
 
   /** Every bus we know is on sale now, by route. Answers at once; `checking` means more routes may follow. */
   listAvailable() {
-    if (!this.availableRunning && Date.now() - this.availableAt > AVAILABLE_FRESH_MS) {
-      this.availableRunning = this.checkRoutes()
-        .catch((error: unknown) => this.logger.warn(`Available buses check failed: ${String(error)}`))
-        .finally(() => {
-          this.availableAt = Date.now();
-          this.availableRunning = null;
-        });
-    }
+    if (Date.now() - this.availableAt > AVAILABLE_FRESH_MS) void this.warm();
     const today = indiaNow().date;
     const routes = [...this.available.values()]
       .filter((s) => Date.now() - s.at < AVAILABLE_KEEP_MS && s.date > today)
@@ -163,13 +186,15 @@ export class BusService {
     if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date || date < today || date > last) throw new BadRequestException('Choose a travel date within the next 90 days.');
 
     const route = `${fromId}|${toId}|${date}`;
-    const hit = [...this.searches.values()].reverse().find((s) => `${s.from.id}|${s.to.id}|${s.date}` === route && Date.now() - s.at < SEARCH_FRESH_MS);
-    let found = hit ?? null;
-    if (!found) {
-      const running = this.searching.get(route) ?? this.runSearch(fromId, toId, date).finally(() => this.searching.delete(route));
+    const hit = [...this.searches.values()].reverse().find((s) => `${s.from.id}|${s.to.id}|${s.date}` === route && Date.now() - s.at < SEARCH_SERVE_MS);
+    const load = (quiet: boolean) => {
+      const running = this.searching.get(route) ?? this.runSearch(fromId, toId, date, quiet).finally(() => this.searching.delete(route));
       this.searching.set(route, running);
-      found = await running;
-    }
+      return running;
+    };
+    let found = hit ?? null;
+    if (found && Date.now() - found.at > SEARCH_FRESH_MS) load(true).catch(() => undefined);
+    if (!found) found = await load(false);
     return { searchId: found.id, from: found.from, to: found.to, date, environment: this.bos.environment(), buses: found.offers };
   }
 
