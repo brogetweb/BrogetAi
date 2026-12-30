@@ -44,8 +44,10 @@ export function CheckoutTop({ back, backLabel, title, detail, steps, current = 0
 }
 
 /** Small reassurance line under the booking steps. */
-export function TrustRow() {
-  const items: [Parameters<typeof Icon>[0]["name"], string][] = [["shield", "Secured by Razorpay"], ["tag", "Taxes included, no hidden fees"], ["suitcase", "E-ticket in My trips"]];
+type TrustItem = [Parameters<typeof Icon>[0]["name"], string];
+const defaultTrust: TrustItem[] = [["shield", "Secured by Razorpay"], ["tag", "Taxes included, no hidden fees"], ["suitcase", "E-ticket in My trips"]];
+
+export function TrustRow({ items = defaultTrust }: { items?: TrustItem[] }) {
   return (
     <ul className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs font-semibold text-muted">
       {items.map(([icon, text]) => <li key={text} className="inline-flex items-center gap-1.5"><Icon name={icon} size={14} className="text-emerald-600" />{text}</li>)}
