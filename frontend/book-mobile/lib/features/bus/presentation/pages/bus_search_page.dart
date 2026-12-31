@@ -43,6 +43,10 @@ class _BusSearchPageState extends ConsumerState<BusSearchPage> {
       showBookToast(context, 'Choose where you are leaving from and going to.', kind: BookToastKind.info);
       return;
     }
+    if (_form.from == _form.to) {
+      showBookToast(context, 'From and To cannot be the same city.', kind: BookToastKind.error);
+      return;
+    }
     Navigator.of(context).push(bookRoute(BusResultsPage(from: _form.from!, to: _form.to!, date: _form.date)));
   }
 

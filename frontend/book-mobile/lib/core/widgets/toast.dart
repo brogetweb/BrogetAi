@@ -1,10 +1,16 @@
 import 'dart:async';
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import 'package:broget_book/core/theme/app_theme.dart';
+import 'package:broget_book/core/theme/app_colors.dart';
+import 'package:broget_book/core/theme/app_motion.dart';
+import 'package:broget_book/core/theme/app_radius.dart';
+import 'package:broget_book/core/theme/app_spacing.dart';
+import 'package:broget_book/core/theme/app_theme.dart' show AppGlass;
+import 'package:broget_book/core/theme/app_typography.dart';
 
 enum BookToastKind { success, error, info }
 
@@ -30,7 +36,8 @@ class BookToasts {
     if (text.isEmpty) return;
     // Errors stay a little longer, and long messages get more time to read.
     final wait = duration ?? Duration(milliseconds: (kind == BookToastKind.error ? 3600 : 2800) + (text.length > 70 ? 1200 : 0));
-    HapticFeedback.lightImpact();
+    // Light haptic on success only; errors and tips stay quiet.
+    if (kind == BookToastKind.success) HapticFeedback.lightImpact();
     current.value = ToastPayload(id: ++_seq, message: text, kind: kind, icon: icon, duration: wait);
   }
 
@@ -85,34 +92,49 @@ class _ToastBanner extends StatefulWidget {
 }
 
 class _ToastBannerState extends State<_ToastBanner> with TickerProviderStateMixin {
-  late final AnimationController motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-    reverseDuration: const Duration(milliseconds: 200),
-  );
+  late final AnimationController motion = AnimationController(vsync: this, duration: AppMotion.page, reverseDuration: AppMotion.small);
   late final AnimationController life = AnimationController(vsync: this, duration: widget.payload.duration);
   late final Animation<Offset> slide = Tween<Offset>(
-    begin: const Offset(0, -1.2),
+    begin: const Offset(0, -0.6),
     end: Offset.zero,
-  ).animate(CurvedAnimation(parent: motion, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic));
-  late final Animation<double> fade = CurvedAnimation(parent: motion, curve: Curves.easeOut, reverseCurve: Curves.easeIn);
+  ).animate(CurvedAnimation(parent: motion, curve: AppMotion.pageCurve, reverseCurve: Curves.easeInCubic));
+  late final Animation<double> fade = CurvedAnimation(parent: motion, curve: AppMotion.smallCurve, reverseCurve: Curves.easeIn);
   var _drag = 0.0;
   var _closing = false;
 
   @override
-  void initState() {
-    super.initState();
-    motion.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motion.status != AnimationStatus.dismissed) return;
+    if (AppMotion.reduced(context)) {
+      motion.value = 1;
+    } else {
+      motion.forward();
+    }
     life.forward().whenComplete(_dismiss);
   }
 
   Future<void> _dismiss() async {
     if (!mounted || _closing) return;
     _closing = true;
-    await motion.reverse();
+    if (AppMotion.reduced(context)) {
+      motion.value = 0;
+    } else {
+      await motion.reverse();
+    }
     if (!mounted) return;
     if (BookToasts.current.value?.id == widget.payload.id) {
       BookToasts.current.value = null;
+    }
+  }
+
+  // Holding the toast pauses its timer, so a long message can be read in full.
+  void _hold(bool down) {
+    if (_closing) return;
+    if (down) {
+      life.stop();
+    } else if (!life.isCompleted) {
+      life.forward().whenComplete(_dismiss);
     }
   }
 
@@ -125,112 +147,144 @@ class _ToastBannerState extends State<_ToastBanner> with TickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final (Color accent, Color soft, String title, IconData mark) = switch (widget.payload.kind) {
-      BookToastKind.success => (const Color(0xFF059669), const Color(0xFFECFDF5), 'Done', widget.payload.icon ?? Icons.check_circle_rounded),
-      BookToastKind.error => (const Color(0xFFDC2626), const Color(0xFFFEF2F2), 'Please check', widget.payload.icon ?? Icons.error_outline_rounded),
-      BookToastKind.info => (bookBlueBright, bookSoftBlue, 'Good to know', widget.payload.icon ?? Icons.info_outline_rounded),
+    final (Color accent, Color wash, String title, IconData mark) = switch (widget.payload.kind) {
+      BookToastKind.success => (AppColors.success, AppColors.successWash, 'Done', widget.payload.icon ?? Icons.check_circle_rounded),
+      BookToastKind.error => (AppColors.error, AppColors.errorWash, 'Please check', widget.payload.icon ?? Icons.error_rounded),
+      BookToastKind.info => (AppColors.primary, AppColors.primaryWash, 'Good to know', widget.payload.icon ?? Icons.info_rounded),
     };
-
-    final top = MediaQuery.paddingOf(context).top + 10;
-
     return Positioned(
-      top: top,
-      left: 16,
-      right: 16,
-      child: SlideTransition(
-        position: slide,
-        child: FadeTransition(
-          opacity: fade,
-          child: GestureDetector(
-            onTap: _dismiss,
-            onVerticalDragUpdate: (d) => setState(() => _drag = (_drag + d.delta.dy).clamp(-80.0, 12.0)),
-            onVerticalDragEnd: (_) {
-              if (_drag < -24) {
-                _dismiss();
-              } else {
-                setState(() => _drag = 0);
-              }
-            },
-            child: Transform.translate(
-              offset: Offset(0, _drag),
-              child: Semantics(
-                liveRegion: true,
-                label: '$title. ${widget.payload.message}',
-                child: Material(
-                  color: Colors.white,
-                  elevation: 10,
-                  shadowColor: const Color(0x550F172A),
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: accent.withValues(alpha: 0.22)),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+      top: MediaQuery.paddingOf(context).top + AppSpace.sm,
+      left: AppSpace.screen,
+      right: AppSpace.screen,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: SlideTransition(
+            position: slide,
+            child: FadeTransition(
+              opacity: fade,
+              child: GestureDetector(
+                onTap: _dismiss,
+                onTapDown: (_) => _hold(true),
+                onTapCancel: () => _hold(false),
+                onVerticalDragStart: (_) => _hold(true),
+                onVerticalDragUpdate: (d) => setState(() => _drag = (_drag + d.delta.dy).clamp(-80.0, 8.0)),
+                onVerticalDragEnd: (_) {
+                  if (_drag < -24) {
+                    _dismiss();
+                  } else {
+                    setState(() => _drag = 0);
+                    _hold(false);
+                  }
+                },
+                child: Transform.translate(
+                  offset: Offset(0, _drag),
+                  child: Semantics(
+                    liveRegion: true,
+                    label: '$title. ${widget.payload.message}',
+                    child: ToastSurface(accent: accent, wash: wash, icon: mark, title: title, message: widget.payload.message, life: life, onClose: _dismiss),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The toast card: frosted glass, status icon, title, message, close button and a time line.
+class ToastSurface extends StatelessWidget {
+  const ToastSurface({
+    required this.accent,
+    required this.wash,
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.life,
+    required this.onClose,
+    super.key,
+  });
+
+  final Color accent;
+  final Color wash;
+  final IconData icon;
+  final String title;
+  final String message;
+  final Animation<double> life;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = AppGlass.of(context);
+    return DecoratedBox(
+      decoration: const BoxDecoration(borderRadius: AppRadius.cardAll, boxShadow: AppColors.shadow),
+      child: ClipRRect(
+        borderRadius: AppRadius.cardAll,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: glass.blur, sigmaY: glass.blur),
+          child: ColoredBox(
+            color: AppColors.surface.withValues(alpha: 0.9),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.xs, AppSpace.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(color: soft, shape: BoxShape.circle),
-                                child: Icon(mark, color: accent, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 13, color: bookNavy, height: 1.2),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      widget.payload.message,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500, fontSize: 12, color: bookMuted, height: 1.35),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // Plain tap target: the toast layer sits above the Navigator, so no Tooltip here.
-                              Semantics(
-                                button: true,
-                                label: 'Close',
-                                child: InkResponse(
-                                  onTap: _dismiss,
-                                  radius: 20,
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
-                                  ),
-                                ),
-                              ),
-                            ],
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(color: wash, shape: BoxShape.circle),
+                          child: Icon(icon, color: accent, size: 20),
+                        ),
+                        const SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.xs - 2),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(title, style: AppText.label),
+                                const SizedBox(height: 2),
+                                Text(message, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppText.secondary),
+                              ],
+                            ),
                           ),
                         ),
-                        AnimatedBuilder(
-                          animation: life,
-                          builder: (context, _) => Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: 1 - life.value,
-                              child: Container(height: 3, color: accent.withValues(alpha: 0.7)),
+                        // Plain tap target: the toast layer sits above the Navigator, so no Tooltip here.
+                        Semantics(
+                          button: true,
+                          label: 'Close',
+                          child: InkResponse(
+                            onTap: onClose,
+                            radius: 22,
+                            child: const SizedBox(
+                              width: AppSpace.touch,
+                              height: AppSpace.touch - AppSpace.sm,
+                              child: Icon(Icons.close_rounded, size: 18, color: AppColors.textSecondary),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                  AnimatedBuilder(
+                    animation: life,
+                    builder: (context, _) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: (1 - life.value).clamp(0.0, 1.0),
+                        child: Container(height: 3, color: accent),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

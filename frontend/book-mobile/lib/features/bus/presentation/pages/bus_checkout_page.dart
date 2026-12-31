@@ -82,7 +82,20 @@ class _BusCheckoutPageState extends State<BusCheckoutPage> {
     return null;
   }
 
+  /// Stops a second tap from holding the seats twice while the first request is on its way.
+  var _bookStarted = false;
+
   Future<void> _book() async {
+    if (busy || _bookStarted) return;
+    _bookStarted = true;
+    try {
+      await _startBook();
+    } finally {
+      _bookStarted = false;
+    }
+  }
+
+  Future<void> _startBook() async {
     FocusScope.of(context).unfocus();
     final problem = _problem();
     if (problem != null) {

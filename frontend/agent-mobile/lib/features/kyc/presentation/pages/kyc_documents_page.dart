@@ -27,8 +27,17 @@ class _KycDocumentsPageState extends ConsumerState<KycDocumentsPage> {
   bool get ready => aadhaar && pan && selfie;
 
   Future<void> pick(String kind, void Function(bool) mark) async {
-    final result = await FilePicker.platform.pickFiles(withData: true, type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf']);
-    final file = result?.files.single;
+    FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(withData: true, type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf']);
+    } catch (_) {
+      // Storage permission refused or the picker could not open.
+      if (mounted) setState(() => error = 'Could not open your files. Allow file access and try again.');
+      return;
+    }
+    if (!mounted) return;
+    final picked = result?.files ?? const <PlatformFile>[];
+    final file = picked.isEmpty ? null : picked.first;
     if (file == null || file.bytes == null) return;
     if (file.size > 5 * 1024 * 1024) {
       setState(() => error = 'Each file must be 5 MB or smaller.');

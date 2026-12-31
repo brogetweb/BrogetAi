@@ -41,11 +41,16 @@ class _HotelSearchPageState extends State<HotelSearchPage> {
 
   Future<void> _pickDates() async {
     final now = dayOnly(DateTime.now());
+    final last = now.add(const Duration(days: 330));
+    // If the app stayed open past midnight the saved stay can start before today; move it forward.
+    final start = checkIn.isBefore(now) ? now : (checkIn.isAfter(last) ? last.subtract(const Duration(days: 1)) : checkIn);
+    var end = checkOut.isAfter(start) ? checkOut : start.add(const Duration(days: 1));
+    if (end.isAfter(last)) end = last;
     final range = await showDateRangePicker(
       context: context,
       firstDate: now,
-      lastDate: now.add(const Duration(days: 330)),
-      initialDateRange: DateTimeRange(start: checkIn, end: checkOut),
+      lastDate: last,
+      initialDateRange: DateTimeRange(start: start, end: end),
       helpText: 'Check-in and check-out',
       saveText: 'Done',
       builder: (context, child) => Theme(
@@ -61,8 +66,8 @@ class _HotelSearchPageState extends State<HotelSearchPage> {
         child: child!,
       ),
     );
-    if (range == null) return;
-    var end = range.end;
+    if (range == null || !mounted) return;
+    end = range.end;
     if (!end.isAfter(range.start)) end = range.start.add(const Duration(days: 1));
     if (end.difference(range.start).inDays > 30) end = range.start.add(const Duration(days: 30));
     setState(() {

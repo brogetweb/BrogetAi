@@ -58,7 +58,7 @@ class _BookHomePageState extends State<BookHomePage> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: departDate.isBefore(now) ? now : departDate,
+      initialDate: _clampDay(departDate, DateTime(now.year, now.month, now.day), now.add(const Duration(days: 365))),
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 365)),
       helpText: 'Select departure date',
@@ -98,12 +98,14 @@ class _BookHomePageState extends State<BookHomePage> {
 
   Future<void> _pickReturn() async {
     final first = departDate;
+    // The return can be up to a year after departure; never let the window end before it starts.
+    final last = first.add(const Duration(days: 365));
     final initial = returnDate ?? departDate.add(const Duration(days: 3));
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial.isBefore(first) ? first : initial,
+      initialDate: _clampDay(initial, first, last),
       firstDate: first,
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: last,
       helpText: 'Select return date',
       confirmText: 'Done',
       cancelText: 'Cancel',
@@ -149,7 +151,19 @@ class _BookHomePageState extends State<BookHomePage> {
                           builder: (context) => HomeCircleBtn(icon: Icons.menu_rounded, onTap: () => Scaffold.of(context).openDrawer()),
                         ),
                         Expanded(
-                          child: Center(child: BrandMark(light: true, size: layout.isCompact ? 15 : 16)),
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  BrandIcon(size: layout.isCompact ? 28 : 30),
+                                  const SizedBox(width: 8),
+                                  BrandMark(light: true, size: layout.isCompact ? 15 : 16),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                         AnimatedBuilder(
                           animation: BookingStore.instance,
@@ -336,12 +350,18 @@ class _BookHomePageState extends State<BookHomePage> {
                           const SizedBox(height: 10),
                           PrimaryCta(
                             label: 'Search Flights',
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => FlightResultsPage(from: from, to: to, date: departLabel, travellers: travellers, cabin: cabin),
-                              ),
-                            ),
+                            onPressed: () {
+                              if (from == to) {
+                                showBookToast(context, 'From and To cannot be the same city.', kind: BookToastKind.error);
+                                return;
+                              }
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => FlightResultsPage(from: from, to: to, date: departLabel, travellers: travellers, cabin: cabin),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -422,4 +442,11 @@ class _BookHomePageState extends State<BookHomePage> {
     for (var i = 0; i < items.length; i++)
       items[i] is SizedBox ? items[i] : FadeSlideIn(delay: FadeSlideIn.stagger(i, stepMs: 35, maxSteps: 14), offset: 14, child: items[i]),
   ];
+}
+
+/// Keeps a date picker's starting date inside its window (the picker asserts otherwise).
+DateTime _clampDay(DateTime value, DateTime first, DateTime last) {
+  if (value.isBefore(first)) return first;
+  if (value.isAfter(last)) return last;
+  return value;
 }

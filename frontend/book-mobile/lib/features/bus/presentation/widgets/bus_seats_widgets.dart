@@ -1,13 +1,17 @@
 import 'dart:math' as math;
 
-import 'package:broget_book/core/theme/app_theme.dart';
-import 'package:broget_book/core/theme/motion.dart';
-import 'package:broget_book/core/widgets/travel_ui.dart';
+import 'package:broget_book/core/theme/app_colors.dart';
+import 'package:broget_book/core/theme/app_motion.dart';
+import 'package:broget_book/core/theme/app_radius.dart';
+import 'package:broget_book/core/theme/app_spacing.dart';
+import 'package:broget_book/core/theme/app_theme.dart' show inr;
+import 'package:broget_book/core/theme/app_typography.dart';
+import 'package:broget_book/core/theme/motion.dart' show AnimatedCount;
+import 'package:broget_book/core/widgets/app_ui.dart';
 import 'package:broget_book/features/bus/data/models/bus_models.dart';
-import 'package:broget_book/features/bus/presentation/pages/bus_search_page.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+/// Lower and upper deck switch: a sliding orange pill behind two equal halves.
 class BusDeckSwitch extends StatelessWidget {
   const BusDeckSwitch({super.key, required this.value, required this.onChanged, required this.counts});
   final String value;
@@ -16,58 +20,68 @@ class BusDeckSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final move = AppMotion.of(context, AppMotion.page);
     return LayoutBuilder(
       builder: (context, c) {
-        final half = (c.maxWidth - 8) / 2;
-        return Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: bookShadowSoft),
-          child: Stack(
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 300),
-                curve: bookEase,
-                left: value == 'lower' ? 0 : half,
-                top: 0,
-                bottom: 0,
-                width: half,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: busGradient),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [BoxShadow(color: bookBus.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+        final half = (c.maxWidth - AppSpace.sm) / 2;
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Container(
+            height: 60,
+            padding: const EdgeInsets.all(AppSpace.xs),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: move,
+                  curve: AppMotion.pageCurve,
+                  left: value == 'lower' ? 0 : half,
+                  top: 0,
+                  bottom: 0,
+                  width: half,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.bus, AppColors.busDeep]),
+                      borderRadius: AppRadius.buttonAll,
+                    ),
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  for (final d in ['lower', 'upper'])
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onChanged(d),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          child: Column(
-                            children: [
-                              AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 220),
-                                style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 13, color: value == d ? Colors.white : bookNavy),
-                                child: Text(d == 'lower' ? 'Lower deck' : 'Upper deck'),
-                              ),
-                              AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 220),
-                                style: GoogleFonts.poppins(fontWeight: FontWeight.w500, fontSize: 10, color: value == d ? Colors.white70 : bookMuted),
-                                child: Text('${counts[d] ?? 0} free'),
-                              ),
-                            ],
+                Row(
+                  children: [
+                    for (final d in ['lower', 'upper'])
+                      Expanded(
+                        child: Semantics(
+                          selected: value == d,
+                          button: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onChanged(d),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                AnimatedDefaultTextStyle(
+                                  duration: AppMotion.of(context, AppMotion.small),
+                                  style: AppText.label.copyWith(color: value == d ? Colors.white : AppColors.text),
+                                  child: Text(d == 'lower' ? 'Lower deck' : 'Upper deck'),
+                                ),
+                                AnimatedDefaultTextStyle(
+                                  duration: AppMotion.of(context, AppMotion.small),
+                                  style: AppText.figures(AppText.caption).copyWith(color: value == d ? Colors.white : AppColors.textSecondary),
+                                  child: Text('${counts[d] ?? 0} free'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -75,39 +89,69 @@ class BusDeckSwitch extends StatelessWidget {
   }
 }
 
+/// The four seat states, each with its own mark so they differ without relying on colour.
+enum BusSeatLook { available, selected, ladies, booked }
+
+class _SeatColors {
+  const _SeatColors(this.fill, this.border, this.ink);
+  final Color fill;
+  final Color border;
+  final Color ink;
+
+  static _SeatColors of(BusSeatLook look) => switch (look) {
+    BusSeatLook.available => const _SeatColors(AppColors.surface, Color(0xFFB9C3D3), AppColors.text),
+    BusSeatLook.selected => const _SeatColors(AppColors.bus, AppColors.bus, Colors.white),
+    BusSeatLook.ladies => const _SeatColors(AppColors.ladiesWash, AppColors.ladiesBorder, AppColors.ladies),
+    BusSeatLook.booked => const _SeatColors(AppColors.disabled, AppColors.disabled, AppColors.disabledText),
+  };
+}
+
+IconData? _markOf(BusSeatLook look) => switch (look) {
+  BusSeatLook.available => null,
+  BusSeatLook.selected => Icons.check_rounded,
+  BusSeatLook.ladies => Icons.female_rounded,
+  BusSeatLook.booked => Icons.close_rounded,
+};
+
 class BusLegend extends StatelessWidget {
   const BusLegend({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget item(String label, Color fill, Color border) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: border, width: 1.5),
+    Widget item(String label, BusSeatLook look) {
+      final c = _SeatColors.of(look);
+      final mark = _markOf(look);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: c.fill,
+              borderRadius: const BorderRadius.all(Radius.circular(6)),
+              border: Border.all(color: c.border, width: 1.5),
+            ),
+            child: mark == null ? null : Icon(mark, size: 12, color: c.ink),
           ),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: GoogleFonts.poppins(fontSize: 11, fontWeight: FontWeight.w600, color: bookMuted),
-        ),
+          const SizedBox(width: AppSpace.sm),
+          Text(label, style: AppText.caption),
+        ],
+      );
+    }
+
+    Widget pair(Widget a, Widget b) => Row(
+      children: [
+        Expanded(child: Center(child: a)),
+        Expanded(child: Center(child: b)),
       ],
     );
-    return Wrap(
-      spacing: 14,
-      runSpacing: 6,
-      alignment: WrapAlignment.center,
+
+    return Column(
       children: [
-        item('Available', Colors.white, const Color(0xFF9DB4E8)),
-        item('Selected', bookBus, bookBus),
-        item('For women', const Color(0xFFFDF2F8), const Color(0xFFF472B6)),
-        item('Booked', const Color(0xFFE3E8F1), bookLine),
+        pair(item('Available', BusSeatLook.available), item('Selected', BusSeatLook.selected)),
+        const SizedBox(height: AppSpace.sm),
+        pair(item('For women', BusSeatLook.ladies), item('Booked', BusSeatLook.booked)),
       ],
     );
   }
@@ -132,9 +176,10 @@ class BusDeckView extends StatelessWidget {
   final List<String> selected;
   final ValueChanged<BusSeat> onToggle;
 
-  static const cell = 46.0;
-  static const aisle = 22.0;
-  static const gap = 6.0;
+  /// Equal seat cells (48 px touch target) with 8 px gaps.
+  static const cell = 48.0;
+  static const aisle = 24.0;
+  static const gap = AppSpace.sm;
 
   @override
   Widget build(BuildContext context) {
@@ -203,26 +248,41 @@ class BusDeckView extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(34), bottom: Radius.circular(20)),
-        border: Border.all(color: bookLine, width: 1.5),
-        boxShadow: bookShadowCard,
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet * 1.5), bottom: Radius.circular(AppRadius.card)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Text(
-                front ? 'FRONT' : 'UPPER DECK',
-                style: GoogleFonts.poppins(fontSize: 10.5, fontWeight: FontWeight.w700, color: bookMuted, letterSpacing: 1),
-              ),
-              const Spacer(),
-              if (front) const Icon(Icons.trip_origin_rounded, size: 22, color: Color(0xFF94A3B8)),
-            ],
+          SizedBox(
+            height: 32,
+            child: Row(
+              children: [
+                Text(front ? 'FRONT' : 'UPPER DECK', style: AppText.caption.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                if (front)
+                  Semantics(
+                    label: 'Driver',
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Icon(Icons.trip_origin_rounded, size: 18, color: AppColors.textSecondary),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const Divider(color: bookLine, height: 18),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpace.md),
+            child: Divider(color: AppColors.border, height: 1),
+          ),
           FittedBox(fit: BoxFit.scaleDown, child: body),
         ],
       ),
@@ -240,67 +300,73 @@ class BusSeatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final free = seat.available;
-    final fill = !free
-        ? const Color(0xFFE3E8F1)
+    final look = !free
+        ? BusSeatLook.booked
         : on
-        ? bookBus
+        ? BusSeatLook.selected
         : seat.ladies
-        ? const Color(0xFFFDF2F8)
-        : Colors.white;
-    final border = !free
-        ? bookLine
-        : on
-        ? bookBus
-        : seat.ladies
-        ? const Color(0xFFF472B6)
-        : const Color(0xFF9DB4E8);
-    final text = !free ? const Color(0xFF94A3B8) : (on ? Colors.white : (seat.ladies ? const Color(0xFF9D174D) : bookNavy));
-    return GestureDetector(
-      onTap: free ? onTap : null,
-      child: AnimatedScale(
-        scale: on ? 1.06 : 1,
-        duration: const Duration(milliseconds: 260),
-        curve: bookEaseBack,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: bookEase,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: border, width: 1.5),
-            boxShadow: on ? [BoxShadow(color: bookBus.withValues(alpha: 0.45), blurRadius: 10, offset: const Offset(0, 4))] : null,
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+        ? BusSeatLook.ladies
+        : BusSeatLook.available;
+    final c = _SeatColors.of(look);
+    final mark = _markOf(look);
+    final state = switch (look) {
+      BusSeatLook.booked => 'booked',
+      BusSeatLook.selected => 'selected',
+      BusSeatLook.ladies => 'for women, ${inr(seat.price)}',
+      BusSeatLook.available => 'available, ${inr(seat.price)}',
+    };
+    // Seats are fixed 48 px cells, so very large system text is capped here (the seat is also read
+    // out in full by the screen reader label below).
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Semantics(
+        label: 'Seat ${seat.number}, $state',
+        button: free,
+        selected: on,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: free ? onTap : null,
+          child: AnimatedScale(
+            scale: on ? 1.04 : 1,
+            duration: AppMotion.of(context, AppMotion.small),
+            curve: AppMotion.smallCurve,
+            child: AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.small),
+              curve: AppMotion.smallCurve,
+              decoration: BoxDecoration(
+                color: c.fill,
+                borderRadius: AppRadius.chipAll,
+                border: Border.all(color: c.border, width: 1.5),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Text(
-                    seat.number,
-                    style: GoogleFonts.poppins(fontSize: 10.5, fontWeight: FontWeight.w700, color: text, height: 1),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        seat.number,
+                        style: AppText.figures(AppText.caption).copyWith(color: c.ink, fontWeight: FontWeight.w700, height: 1.1),
+                      ),
+                      if (free) Text('₹${seat.price.round()}', style: AppText.figures(AppText.caption).copyWith(color: c.ink, fontSize: 10, height: 1.2)),
+                    ],
                   ),
-                  if (free) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      '₹${seat.price.round()}',
-                      style: GoogleFonts.poppins(fontSize: 8.5, fontWeight: FontWeight.w600, color: text.withValues(alpha: 0.8), height: 1),
+                  if (mark != null) Positioned(top: 3, right: 3, child: Icon(mark, size: 12, color: c.ink)),
+                  Positioned(
+                    bottom: 4,
+                    child: Container(
+                      width: long ? 24 : 20,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: c.ink.withValues(alpha: look == BusSeatLook.selected ? 0.6 : 0.25),
+                        borderRadius: AppRadius.pill,
+                      ),
                     ),
-                  ],
+                  ),
                 ],
               ),
-              Positioned(
-                bottom: 4,
-                child: Container(
-                  width: long ? 26 : 22,
-                  height: long ? 5 : 3.5,
-                  decoration: BoxDecoration(
-                    color: !free ? const Color(0xFFCDD5E3) : (on ? Colors.white54 : (seat.ladies ? const Color(0xFFFBCFE8) : const Color(0xFFD5E0FA))),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -315,33 +381,35 @@ class BusPolicy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = text.split(';').map((r) => r.trim()).where((r) => r.isNotEmpty).toList();
-    return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: bookShadowSoft),
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          leading: const Icon(Icons.policy_outlined, color: busDeep),
-          title: Text(
-            'Cancellation charges',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 13, color: bookNavy),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          collapsedShape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          tilePadding: const EdgeInsets.symmetric(horizontal: AppSpace.card),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(color: AppColors.busWash, borderRadius: AppRadius.chipAll),
+            child: const Icon(Icons.policy_outlined, color: AppColors.busDeep, size: 20),
           ),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          title: Text('Cancellation charges', style: AppText.label),
+          childrenPadding: const EdgeInsets.fromLTRB(AppSpace.card, 0, AppSpace.card, AppSpace.card),
           children: [
             for (final r in rows)
               Padding(
-                padding: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: Icon(Icons.circle, size: 5, color: bookMuted),
+                      padding: EdgeInsets.only(top: 7),
+                      child: Icon(Icons.circle, size: 5, color: AppColors.textSecondary),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(r, style: GoogleFonts.poppins(fontSize: 12, color: bookMuted, height: 1.4)),
-                    ),
+                    const SizedBox(width: AppSpace.iconToText),
+                    Expanded(child: Text(r, style: AppText.secondary)),
                   ],
                 ),
               ),
@@ -352,6 +420,7 @@ class BusPolicy extends StatelessWidget {
   }
 }
 
+/// Frosted bottom bar with the chosen seats, the total and Continue. Slides in after the first pick.
 class BusSeatBar extends StatelessWidget {
   const BusSeatBar({super.key, required this.visible, required this.seats, required this.total, required this.onContinue});
   final bool visible;
@@ -359,22 +428,18 @@ class BusSeatBar extends StatelessWidget {
   final double total;
   final VoidCallback onContinue;
 
+  /// Height of the bar above the safe area, for the page's bottom padding.
+  static const height = 80.0;
+
   @override
   Widget build(BuildContext context) {
     return AnimatedSlide(
       offset: visible ? Offset.zero : const Offset(0, 1.2),
-      duration: const Duration(milliseconds: 360),
-      curve: bookEase,
-      child: AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 260),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [BoxShadow(color: Color(0x1F0F172A), blurRadius: 24, offset: Offset(0, -6))],
-          ),
+      duration: AppMotion.of(context, AppMotion.sheet),
+      curve: AppMotion.sheetCurve,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AppBottomBar(
           child: Row(
             children: [
               Expanded(
@@ -386,23 +451,17 @@ class BusSeatBar extends StatelessWidget {
                       seats.isEmpty ? '' : 'Seat${seats.length > 1 ? 's' : ''} ${seats.join(', ')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: bookMuted),
+                      style: AppText.caption,
                     ),
-                    AnimatedCount(
-                      value: total,
-                      format: (v) => inr(v),
-                      style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w800, color: bookNavy, height: 1.15),
-                    ),
-                    Text(
-                      'incl. fee and GST',
-                      style: GoogleFonts.poppins(fontSize: 9.5, fontWeight: FontWeight.w500, color: bookMuted),
-                    ),
+                    AnimatedCount(value: total, format: (v) => inr(v), style: AppText.figures(AppText.title)),
+                    Text('incl. fee and GST', style: AppText.caption),
                   ],
                 ),
               ),
+              const SizedBox(width: AppSpace.md),
               SizedBox(
-                width: 160,
-                child: GradientCta(label: 'Continue', colors: busGradient, onTap: onContinue, height: 50),
+                width: 156,
+                child: AppButton(label: 'Continue', onPressed: onContinue, color: AppColors.bus, icon: Icons.arrow_forward_rounded),
               ),
             ],
           ),
@@ -412,44 +471,49 @@ class BusSeatBar extends StatelessWidget {
   }
 }
 
+/// Loading layout that matches the real page: deck switch, legend and a seat grid.
 class BusSeatSkeleton extends StatelessWidget {
   const BusSeatSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            const SkeletonBox(height: 52, radius: 16),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26)),
-              child: Column(
-                children: List.generate(
-                  7,
-                  (_) => const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SkeletonBox(width: 44, height: 44),
-                        SizedBox(width: 6),
-                        SkeletonBox(width: 44, height: 44),
-                        SizedBox(width: 28),
-                        SkeletonBox(width: 44, height: 44),
-                        SizedBox(width: 6),
-                        SkeletonBox(width: 44, height: 44),
-                      ],
-                    ),
+    const tile = AppSkeleton(width: BusDeckView.cell, height: BusDeckView.cell);
+    return AppSkeleton.shimmer(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(AppSpace.screen, AppSpace.lg, AppSpace.screen, AppSpace.lg),
+        children: [
+          const AppSkeleton(height: 60, radius: AppRadius.card),
+          const SizedBox(height: AppSpace.md),
+          const Center(child: AppSkeleton(width: 280, height: 20)),
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: List.generate(
+                7,
+                (_) => const Padding(
+                  padding: EdgeInsets.only(bottom: BusDeckView.gap),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      tile,
+                      SizedBox(width: BusDeckView.gap),
+                      tile,
+                      SizedBox(width: BusDeckView.aisle + BusDeckView.gap * 2),
+                      tile,
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

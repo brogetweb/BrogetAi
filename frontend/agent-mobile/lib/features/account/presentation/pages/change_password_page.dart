@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:beroget_agent/core/state/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:beroget_agent/core/widgets/ui.dart';
 import 'package:beroget_agent/features/account/presentation/widgets/account_widgets.dart';
 
-class ChangePasswordPage extends StatefulWidget {
+class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key});
 
   @override
-  State<ChangePasswordPage> createState() => _PasswordPageState();
+  ConsumerState<ChangePasswordPage> createState() => _PasswordPageState();
 }
 
-class _PasswordPageState extends State<ChangePasswordPage> {
+class _PasswordPageState extends ConsumerState<ChangePasswordPage> {
   final current = TextEditingController();
   final next = TextEditingController();
   final again = TextEditingController();
@@ -37,9 +38,9 @@ class _PasswordPageState extends State<ChangePasswordPage> {
       setState(() => error = 'The new passwords do not match.');
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
+    final store = ref.read(agentStoreProvider);
     Navigator.of(context).pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Password updated on this device.')));
+    store.showToast(true, 'Password updated', 'Saved on this device.');
   }
 
   @override

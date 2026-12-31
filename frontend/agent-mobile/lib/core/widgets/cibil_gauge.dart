@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:beroget_agent/core/theme/app_colors.dart';
 import 'package:beroget_agent/core/theme/colors.dart';
 
 class CibilBadge extends StatelessWidget {
@@ -67,17 +68,21 @@ class CibilGaugePainter extends CustomPainter {
 }
 
 class ScoreBand {
-  const ScoreBand(this.label, this.color, this.wash, this.range);
+  const ScoreBand(this.label, this.color, this.wash, this.range, this.icon);
 
   final String label;
   final Color color;
   final Color wash;
   final String range;
+
+  /// A mark per band, so the band never depends on colour alone.
+  final IconData icon;
 }
 
+/// The one place score bands are decided (the API sends no band names).
 ScoreBand scoreBand(int score) {
-  if (score >= 750) return const ScoreBand('Excellent', Color(0xFF16A34A), Color(0xFFE8F8EE), '750 to 900');
-  if (score >= 700) return const ScoreBand('Good', Color(0xFF16A34A), Color(0xFFE8F8EE), '700 to 749');
-  if (score >= 650) return const ScoreBand('Fair', Color(0xFFD97706), Color(0xFFFFF6D8), '650 to 699');
-  return const ScoreBand('Poor', Color(0xFFDC2626), Color(0xFFFFF1F2), 'Under 650');
+  if (score >= 750) return const ScoreBand('Excellent', AppColors.scoreExcellent, Color(0xFFE8F6EC), '750 to 900', Icons.verified_rounded);
+  if (score >= 700) return const ScoreBand('Good', AppColors.scoreGood, Color(0xFFF0F7E4), '700 to 749', Icons.thumb_up_alt_rounded);
+  if (score >= 650) return const ScoreBand('Fair', AppColors.scoreFair, Color(0xFFFFF4E0), '650 to 699', Icons.trending_flat_rounded);
+  return const ScoreBand('Poor', AppColors.scorePoor, Color(0xFFFDECEC), 'Under 650', Icons.trending_down_rounded);
 }

@@ -787,8 +787,7 @@ class HomeCustomerLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parts = customer.name.split(' ').where((part) => part.isNotEmpty).toList();
-    final initials = parts.length > 1 ? '${parts.first[0]}${parts.last[0]}' : customer.name.substring(0, 1);
+    final initials = initialsOf(customer.name);
     const washes = [Color(0xFFE8F1FF), Color(0xFFFDE8F3), Color(0xFFE7F8EE), Color(0xFFF3E8FF)];
     const inks = [Color(0xFF3B82F6), Color(0xFFDB2777), Color(0xFF16A34A), Color(0xFF7C3AED)];
     final slot = tint % washes.length;

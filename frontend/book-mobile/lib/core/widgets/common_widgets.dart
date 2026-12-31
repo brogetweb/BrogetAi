@@ -28,6 +28,32 @@ class SoftCard extends StatelessWidget {
   }
 }
 
+/// The Book by Broget AI app icon (B1), same art as the launcher icon.
+class BrandIcon extends StatelessWidget {
+  const BrandIcon({this.size = 28, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.23),
+      child: Image.asset(
+        'assets/images/app_icon.png',
+        width: size,
+        height: size,
+        cacheWidth: (size * dpr).round(),
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => SizedBox(width: size, height: size),
+      ),
+    );
+  }
+}
+
 class BrandMark extends StatelessWidget {
   const BrandMark({this.light = false, this.size = 22, this.showBookBy = true, this.hero = false, super.key});
 

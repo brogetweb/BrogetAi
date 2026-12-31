@@ -1,11 +1,10 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:beroget_agent/core/theme/app_theme.dart';
 import 'package:beroget_agent/features/auth/presentation/pages/login_page.dart';
 import 'package:beroget_agent/app/splash/splash_page.dart';
 import 'package:beroget_agent/core/state/providers.dart';
 import 'package:beroget_agent/core/widgets/toast.dart';
-import 'package:beroget_agent/core/widgets/ui.dart';
 
 import 'package:beroget_agent/app/shell/desk_shell.dart';
 
@@ -35,16 +34,7 @@ class _BerogetAgentAppState extends ConsumerState<BerogetAgentApp> {
     return MaterialApp(
       title: 'CIBIL Broget AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: paper,
-        colorScheme: ColorScheme.fromSeed(seedColor: indigo),
-        splashFactory: InkRipple.splashFactory,
-        visualDensity: VisualDensity.standard,
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder(), TargetPlatform.iOS: CupertinoPageTransitionsBuilder()},
-        ),
-      ),
+      theme: agentTheme(),
       scrollBehavior: const _SmoothScroll(),
       builder: (context, child) {
         return ColoredBox(

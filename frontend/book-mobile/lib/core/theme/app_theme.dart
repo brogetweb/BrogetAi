@@ -1,7 +1,10 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:broget_book/core/theme/app_colors.dart';
 import 'package:broget_book/core/theme/motion.dart';
 
 const bookBlue = Color(0xFF0052CC);
@@ -29,10 +32,38 @@ List<BoxShadow> get bookShadowCard => const [
 
 List<BoxShadow> get bookShadowBlue => const [BoxShadow(color: Color(0x330066FF), blurRadius: 18, offset: Offset(0, 8))];
 
+/// Frosted glass used by bottom bars and floating panels. Read it with `Theme.of(context).extension<AppGlass>()`.
+@immutable
+class AppGlass extends ThemeExtension<AppGlass> {
+  const AppGlass({required this.blur, required this.tint, required this.edge});
+
+  static const standard = AppGlass(blur: 18, tint: AppColors.glassTint, edge: AppColors.glassEdge);
+
+  static AppGlass of(BuildContext context) => Theme.of(context).extension<AppGlass>() ?? standard;
+
+  final double blur;
+  final Color tint;
+  final Color edge;
+
+  @override
+  AppGlass copyWith({double? blur, Color? tint, Color? edge}) => AppGlass(blur: blur ?? this.blur, tint: tint ?? this.tint, edge: edge ?? this.edge);
+
+  @override
+  AppGlass lerp(covariant AppGlass? other, double t) {
+    if (other == null) return this;
+    return AppGlass(
+      blur: lerpDouble(blur, other.blur, t) ?? blur,
+      tint: Color.lerp(tint, other.tint, t) ?? tint,
+      edge: Color.lerp(edge, other.edge, t) ?? edge,
+    );
+  }
+}
+
 ThemeData bookTheme() {
   final poppins = GoogleFonts.poppins();
   return ThemeData(
     useMaterial3: true,
+    extensions: const [AppGlass.standard],
     fontFamily: poppins.fontFamily,
     scaffoldBackgroundColor: bookWash,
     visualDensity: VisualDensity.compact,
