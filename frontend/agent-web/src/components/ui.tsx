@@ -3,20 +3,16 @@ import type { ReactNode } from "react";
 
 export function LogoMark({ size = 34 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden className="shrink-0">
       <defs>
-        <linearGradient id="bm-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3d8bff" />
-          <stop offset="1" stopColor="#0047c2" />
-        </linearGradient>
-        <linearGradient id="bm-h" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity=".35" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        <linearGradient id="c2-mark-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+          <stop offset="0" stopColor="#12182B" />
+          <stop offset="1" stopColor="#2F6BFF" />
         </linearGradient>
       </defs>
-      <rect width="40" height="40" rx="11" fill="url(#bm-g)" />
-      <rect x=".5" y=".5" width="39" height="20" rx="10.5" fill="url(#bm-h)" />
-      <path d="M13 11h8.2c3.6 0 5.8 1.8 5.8 4.7 0 1.9-1 3.3-2.7 3.9 2.2.6 3.5 2.2 3.5 4.4 0 3.2-2.4 5-6.3 5H13zm4 7.3h3.6c1.6 0 2.5-.7 2.5-1.9s-.9-1.9-2.5-1.9H17zm0 7.2h4.1c1.7 0 2.7-.7 2.7-2s-1-2-2.7-2H17z" fill="#fff" />
+      <rect width="512" height="512" rx="116" fill="url(#c2-mark-g)" />
+      <path d="M256 86L390 136V250C390 344 330 408 256 432C182 408 122 344 122 250V136Z" fill="#fff" />
+      <path d="M176 300L228 252L262 280L330 206M296 196H340V240" stroke="#16A34A" strokeWidth="28" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

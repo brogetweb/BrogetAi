@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "@/components/icons";
+import { LogoMark } from "@/components/chrome";
 
 const perks: [string, string][] = [
   ["Best fares, all airlines", "Compare IndiGo, Air India, Akasa, Vistara and more in one search."],
@@ -16,7 +16,7 @@ export function AuthLayout({ eyebrow, title, subtitle, notice, children }: { eye
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-sun/30 blur-3xl" />
         <svg aria-hidden className="pointer-events-none absolute right-8 top-24 h-40 w-40 text-white/10" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
         <div className="relative">
-          <p className="chip bg-white/10 text-white/90 ring-1 ring-white/15"><Icon name="plane" size={14} /> Book by Broget AI</p>
+          <p className="chip bg-white/10 text-white/90 ring-1 ring-white/15"><LogoMark size={18} /> Book by Broget AI</p>
           <h2 className="mt-6 max-w-sm text-4xl font-extrabold leading-tight">Your next trip starts with one profile.</h2>
           <p className="mt-3 max-w-sm text-white/70">Join thousands of travellers booking smarter flights across India and abroad.</p>
         </div>
