@@ -99,7 +99,13 @@ class _PassengerFormPageState extends State<PassengerFormPage> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: passengers[index].passportExpiry ?? now.add(const Duration(days: 365)),
+      initialDate: () {
+        final saved = passengers[index].passportExpiry;
+        final last = DateTime(now.year + 20);
+        // An old (already expired) or far date from the profile would crash the picker.
+        if (saved == null || saved.isBefore(now) || saved.isAfter(last)) return now.add(const Duration(days: 365));
+        return saved;
+      }(),
       firstDate: now,
       lastDate: DateTime(now.year + 20),
       helpText: 'Passport expiry',

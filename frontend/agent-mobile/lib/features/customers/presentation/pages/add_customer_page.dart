@@ -107,7 +107,7 @@ class _AddCustomerPageState extends ConsumerState<AddCustomerPage> {
 
   Future<void> pickDate() async {
     final picked = await showDatePicker(context: context, initialDate: dob ?? DateTime(1990, 1, 1), firstDate: DateTime(1940), lastDate: DateTime.now());
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() => dob = picked);
   }
 

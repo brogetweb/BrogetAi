@@ -107,6 +107,12 @@ class AgentStore extends ChangeNotifier implements SessionTokens {
     notifyListeners();
   }
 
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
   Future<String?> signIn(String mail, String password) async {
     try {
       final session = await loginAgent(mail, password);

@@ -27,12 +27,27 @@ export function useTraveller() {
   return { user, ready };
 }
 
+/** Book by Broget AI app mark (B1): the same art as the favicon and app icon. */
+export function LogoMark({ size = 36, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className={`shrink-0 rounded-[22%] ${className}`}>
+      <defs>
+        <linearGradient id="b1-mark-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+          <stop offset="0" stopColor="#0B1F3A" />
+          <stop offset="1" stopColor="#0066FF" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="116" fill="url(#b1-mark-g)" />
+      <path d="M176 128H276C326 128 356 154 356 194C356 220 342 240 320 250C350 259 368 282 368 314C368 360 332 384 276 384H176ZM228 172V234H268C288 234 300 223 300 203C300 183 288 172 268 172ZM228 276V340H274C296 340 310 328 310 308C310 288 296 276 274 276Z" fill="#fff" fillRule="evenodd" transform="translate(0 -14)" />
+      <path d="M104 404C196 446 330 420 420 318" stroke="#FF7A00" strokeWidth="26" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="group flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[linear-gradient(140deg,#3a74ff,#0ea5e9)] text-white shadow-[0_8px_18px_-8px_rgba(29,91,255,.8)] transition duration-300 group-hover:-rotate-6 group-hover:scale-105">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="transition duration-500 group-hover:-translate-y-px group-hover:translate-x-px"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
-      </span>
+      <LogoMark className="shadow-[0_8px_18px_-8px_rgba(0,102,255,.8)] transition duration-300 group-hover:-rotate-6 group-hover:scale-105" />
       <span className={`font-display text-base font-extrabold leading-none sm:text-lg ${light ? "text-white" : "text-ink"}`}>
         Book<span className="text-brand">by</span>Broget<span className={light ? "text-white/60" : "text-subtle"}> AI</span>
       </span>

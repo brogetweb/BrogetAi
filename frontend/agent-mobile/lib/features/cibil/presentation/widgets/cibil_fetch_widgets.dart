@@ -1,9 +1,14 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:beroget_agent/core/state/providers.dart';
 import 'package:beroget_agent/core/utils/pay_launch.dart' if (dart.library.html) 'package:beroget_agent/core/utils/pay_launch_web.dart';
 import 'package:beroget_agent/core/widgets/ui.dart';
+import 'package:beroget_agent/core/theme/app_colors.dart';
+import 'package:beroget_agent/core/theme/app_motion.dart';
+import 'package:beroget_agent/core/theme/app_radius.dart';
+import 'package:beroget_agent/core/theme/app_spacing.dart';
+import 'package:beroget_agent/core/theme/app_typography.dart';
+import 'package:beroget_agent/core/widgets/app_ui.dart';
+import 'package:beroget_agent/core/widgets/score_gauge.dart';
 import 'package:beroget_agent/features/cibil/presentation/pages/cibil_fetch_page.dart';
 
 const cibilfetchConsent = 'I agree to share my data for verification purposes';
@@ -335,148 +340,138 @@ class CibilFetchResult extends ConsumerStatefulWidget {
 }
 
 class _ResultState extends ConsumerState<CibilFetchResult> {
+  Future<void> _openReport() async {
+    final uri = Uri.tryParse(widget.reportUrl);
+    if (uri == null || !await launchPayment(uri)) {
+      if (mounted) ref.read(agentStoreProvider).showToast(false, 'Full report', 'Could not open the report link.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final score = widget.score;
     final customer = widget.customer;
     final message = widget.message;
-    final band = score == null ? null : _band(score);
+    final inRange = score != null && score >= scoreMin && score <= scoreMax;
+    final band = inRange ? scoreBand(score) : null;
+    final place = [customer.city, customer.state].where((s) => s.trim().isNotEmpty).join(', ');
+    final updated = customer.noted == null ? 'Just now' : prettyDate(customer.noted!);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [BoxShadow(color: Color(0x142F6BFF), blurRadius: 24, offset: Offset(0, 10))],
-          ),
-          child: Column(
-            children: [
-              Text(
-                customer.name,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dashNavy),
-              ),
-              const SizedBox(height: 2),
-              Text('${customer.city}${customer.state.isEmpty ? '' : ', ${customer.state}'}', style: const TextStyle(color: Color(0xFF8B95A7), fontSize: 12)),
-              const SizedBox(height: 8),
-              if (score != null && band != null) ...[
-                SizedBox(
-                  width: 180,
-                  height: 108,
-                  child: CustomPaint(
-                    painter: CibilFetchGauge(score: score, color: band.$2),
-                    child: Align(
-                      alignment: const Alignment(0, 0.72),
-                      child: Text(
-                        '$score',
-                        style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: dashNavy, letterSpacing: -1),
-                      ),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: band.$2.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-                  child: Text(
-                    band.$1,
-                    style: TextStyle(color: band.$2, fontWeight: FontWeight.w800, fontSize: 12),
-                  ),
-                ),
-              ] else
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF5C677A), fontWeight: FontWeight.w700, height: 1.35),
-                ),
-              const SizedBox(height: 14),
-              CibilFetchLine(label: 'Mobile', value: '+91 ${phoneLabel(customer.phone)}'),
-              if (customer.pan.isNotEmpty) CibilFetchLine(label: 'PAN', value: maskPan(customer.pan)),
-              if (customer.aadhaar.isNotEmpty) CibilFetchLine(label: 'Aadhaar', value: maskAadhaar(customer.aadhaar)),
-              if (customer.email.isNotEmpty) CibilFetchLine(label: 'Email', value: customer.email),
-            ],
+        AppEntrance(
+          child: _ScoreHero(name: customer.name, place: place, score: score, band: band, message: inRange ? '' : message, updated: updated),
+        ),
+        const SizedBox(height: AppSpace.betweenCards),
+        AppEntrance(
+          index: 1,
+          child: AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Score summary', style: AppText.heading),
+                const SizedBox(height: AppSpace.titleToContent),
+                if (band != null) _InfoRow(icon: Icons.straighten_rounded, label: 'Range', value: band.range),
+                if (message.isNotEmpty) _InfoRow(icon: Icons.description_outlined, label: 'Report', value: message),
+                _InfoRow(icon: Icons.schedule_rounded, label: 'Fetched', value: updated, last: true),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Score summary',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: dashNavy),
-                ),
-              ),
-              const SizedBox(height: 6),
-              if (band != null) CibilFetchLine(label: 'Range', value: band.$3),
-              if (message.isNotEmpty) CibilFetchLine(label: 'Report', value: message),
-              CibilFetchLine(label: 'Fetched', value: customer.noted == null ? 'Just now' : prettyDate(customer.noted!)),
-            ],
+        const SizedBox(height: AppSpace.betweenCards),
+        AppEntrance(
+          index: 2,
+          child: AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Customer', style: AppText.heading),
+                const SizedBox(height: AppSpace.titleToContent),
+                _InfoRow(icon: Icons.phone_iphone_rounded, label: 'Mobile', value: '+91 ${maskPhone(customer.phone)}'),
+                if (customer.pan.isNotEmpty) _InfoRow(icon: Icons.badge_outlined, label: 'PAN', value: maskPan(customer.pan)),
+                if (customer.aadhaar.isNotEmpty) _InfoRow(icon: Icons.fingerprint_rounded, label: 'Aadhaar', value: maskAadhaar(customer.aadhaar)),
+                if (customer.email.isNotEmpty) _InfoRow(icon: Icons.alternate_email_rounded, label: 'Email', value: customer.email, last: true),
+              ],
+            ),
           ),
         ),
         if (widget.reportUrl.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final uri = Uri.tryParse(widget.reportUrl);
-              if (uri == null || !await launchPayment(uri)) {
-                if (context.mounted) ref.read(agentStoreProvider).showToast(false, 'Full report', 'Could not open the report link.');
-              }
-            },
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text('View full CIBIL report', style: TextStyle(fontWeight: FontWeight.w800)),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: dashBlue,
-              side: const BorderSide(color: Color(0xFFBFDBFE)),
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
+          const SizedBox(height: AppSpace.section),
+          AppButton(label: 'View full CIBIL report', onPressed: _openReport, kind: AppButtonKind.secondary, icon: Icons.open_in_new_rounded),
         ],
-        if (widget.reportId.isNotEmpty) ...[const SizedBox(height: 16), CreditReportActions(reportId: widget.reportId)],
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          style: FilledButton.styleFrom(
-            backgroundColor: dashBlue,
-            foregroundColor: Colors.white,
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            textStyle: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          child: const Text('Done'),
-        ),
+        if (widget.reportId.isNotEmpty) ...[const SizedBox(height: AppSpace.lg), CreditReportActions(reportId: widget.reportId)],
+        const SizedBox(height: AppSpace.lg),
+        AppButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }
 }
 
-class CibilFetchLine extends StatelessWidget {
-  const CibilFetchLine({super.key, required this.label, required this.value});
+/// Top card: customer, the animated gauge, band chip and last updated date, on a soft brand glow.
+class _ScoreHero extends StatelessWidget {
+  const _ScoreHero({required this.name, required this.place, required this.score, required this.band, required this.message, required this.updated});
 
-  final String label;
-  final String value;
+  final String name;
+  final String place;
+  final int? score;
+  final ScoreBand? band;
+  final String message;
+  final String updated;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final tone = band?.color ?? AppColors.primary;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.cardAll,
+        boxShadow: AppColors.shadow,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.alphaBlend(tone.withValues(alpha: 0.10), AppColors.surface), AppColors.surface],
+          stops: const [0, 0.6],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(AppSpace.card, AppSpace.lg, AppSpace.card, AppSpace.xl),
+      child: Column(
         children: [
-          SizedBox(
-            width: 78,
-            child: Text(label, style: const TextStyle(color: Color(0xFF8B95A7), fontSize: 12)),
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: AppColors.primaryWash, shape: BoxShape.circle),
+                child: Text(name.trim().isEmpty ? 'C' : name.trim()[0].toUpperCase(), style: AppText.heading.copyWith(color: AppColors.primary)),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.heading),
+                    if (place.isNotEmpty) Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+                  ],
+                ),
+              ),
+              StatusBadge(label: score == null ? 'No score' : 'Report ready', tone: score == null ? StatusTone.warning : StatusTone.success),
+            ],
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: dashNavy, fontWeight: FontWeight.w700, fontSize: 13),
-            ),
+          const SizedBox(height: AppSpace.xl),
+          LayoutBuilder(
+            builder: (context, c) => ScoreGauge(score: score, width: (c.maxWidth * 0.8).clamp(200.0, 300.0)),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          if (band != null) ScoreBandChip(band: band!),
+          if (message.isNotEmpty) Text(message, textAlign: TextAlign.center, style: AppText.secondary),
+          const SizedBox(height: AppSpace.md),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.update_rounded, size: 14, color: AppColors.textSecondary),
+              const SizedBox(width: AppSpace.xs),
+              Text('Last updated $updated', style: AppText.figures(AppText.caption)),
+            ],
           ),
         ],
       ),
@@ -484,40 +479,29 @@ class CibilFetchLine extends StatelessWidget {
   }
 }
 
-class CibilFetchGauge extends CustomPainter {
-  const CibilFetchGauge({required this.score, required this.color});
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.label, required this.value, this.last = false});
 
-  final int score;
-  final Color color;
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool last;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final diameter = size.width - 8;
-    final rect = Rect.fromLTWH((size.width - diameter) / 2, 8, diameter, diameter);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 12
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFE8EEF6);
-    canvas.drawArc(rect, math.pi, math.pi, false, base);
-    final sweep = (math.pi * ((score.clamp(300, 900) - 300) / 600)).clamp(0.15, math.pi);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 12
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(rect, math.pi, sweep, false, paint);
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpace.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppColors.textSecondary),
+          const SizedBox(width: AppSpace.iconToText),
+          SizedBox(width: 72, child: Text(label, style: AppText.secondary)),
+          Expanded(child: Text(value, style: AppText.figures(AppText.label))),
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant CibilFetchGauge oldDelegate) => oldDelegate.score != score || oldDelegate.color != color;
-}
-
-(String, Color, String) _band(int score) {
-  if (score >= 750) return ('Excellent', const Color(0xFF16A34A), '750 to 900');
-  if (score >= 700) return ('Good', const Color(0xFF16A34A), '700 to 749');
-  if (score >= 650) return ('Fair', const Color(0xFFD97706), '650 to 699');
-  return ('Needs attention', const Color(0xFFDC2626), 'Under 650');
 }
 
 String cibilfetchMissing(Customer customer) {

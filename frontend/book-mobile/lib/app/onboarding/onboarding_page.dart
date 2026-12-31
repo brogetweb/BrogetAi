@@ -96,6 +96,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
               padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.sm, 0),
               child: Row(
                 children: [
+                  const BrandIcon(size: 28),
+                  const SizedBox(width: 8),
                   const BrandMark(size: 15),
                   const Spacer(),
                   AnimatedOpacity(

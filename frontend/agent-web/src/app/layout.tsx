@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   description: "The professional workspace for Broget AI agents: run consent-based CIBIL checks, manage customers and top up your wallet.",
   icons: {
     icon: [{ url: "/favicon.ico" }, { url: "/favicon.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 

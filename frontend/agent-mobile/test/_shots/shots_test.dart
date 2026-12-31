@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:beroget_agent/app/shell/desk_shell.dart';
 import 'package:beroget_agent/core/network/api.dart';
 import 'package:beroget_agent/core/state/providers.dart';
+import 'package:beroget_agent/core/theme/app_theme.dart';
+import 'package:beroget_agent/features/cibil/presentation/widgets/cibil_fetch_widgets.dart';
 import 'package:beroget_agent/core/widgets/toast.dart';
 import 'package:beroget_agent/core/widgets/ui.dart';
 import 'package:beroget_agent/features/auth/presentation/pages/login_page.dart';
@@ -77,7 +79,7 @@ Future<void> _shot(WidgetTester tester, String name, Widget page, {double height
         key: _key,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: paper, colorScheme: ColorScheme.fromSeed(seedColor: indigo)),
+          theme: agentTheme(),
           builder: (context, child) => Stack(children: [child!, const AgentToastHost()]),
           home: page,
         ),
@@ -92,6 +94,11 @@ Future<void> _shot(WidgetTester tester, String name, Widget page, {double height
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+  // Let asset images finish decoding (real async work) before capture.
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.runAsync(() async {
     final boundary = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -114,8 +121,40 @@ void main() {
     await _shot(tester, 'profile', const DeskShell(), height: 1500, act: () => tester.tap(find.text('Profile').last));
     await _shot(tester, 'menu', const DeskShell(), act: () async => tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer());
     await _shot(tester, 'wallet', const WalletPage(), height: 1200);
+    await _shot(
+      tester,
+      'toast',
+      const WalletPage(),
+      height: 600,
+      act: () async => ProviderScope.containerOf(tester.element(find.byType(WalletPage))).read(agentStoreProvider).showToast(true, 'Report ready', 'Rohit Sharma · 782'),
+    );
+    await _shot(
+      tester,
+      'toast_error',
+      const WalletPage(),
+      height: 600,
+      act: () async => ProviderScope.containerOf(tester.element(find.byType(WalletPage)))
+          .read(agentStoreProvider)
+          .showToast(false, 'Low balance', 'Add ₹61.36 before this credit check.'),
+    );
     await _shot(tester, 'add_money', const AddMoneyPage(), height: 1000);
     await _shot(tester, 'cibil_fetch', const CibilFetchPage(id: 'c3'), height: 1500);
+    Widget scorePage(int? score, String message) => Scaffold(
+      appBar: AppBar(title: const Text('Credit report')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          CibilFetchResult(
+            customer: Customer(id: 'c1', name: 'Rohit Sharma', phone: '9822012345', city: 'Sangli', state: 'Maharashtra', kyc: KycStatus.pending, pan: 'ABCPS1234K', email: 'rohit@example.com'),
+            score: score,
+            message: message,
+            reportId: '',
+          ),
+        ],
+      ),
+    );
+    await _shot(tester, 'cibil_score', scorePage(782, 'Credit report ready'), height: 1500);
+    await _shot(tester, 'cibil_score_none', scorePage(null, 'No credit history found for this customer.'), height: 1500);
     await _shot(tester, 'customer', const CustomerPage(id: 'c1'), height: 1400);
     await _shot(tester, 'add_customer', const AddCustomerPage(), height: 1200);
     await _shot(tester, 'alerts', const AlertsPage(), height: 900);

@@ -81,6 +81,11 @@ Future<void> _shot(WidgetTester tester, String name, Widget page, {int settleMs 
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+  // Let asset images finish decoding (real async work) before capture.
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
   await tester.runAsync(() async {
     final boundary = _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 2);

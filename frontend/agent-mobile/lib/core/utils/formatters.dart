@@ -50,8 +50,23 @@ String maskPan(String pan) {
   return '${code.substring(0, 5)}••••${code.substring(code.length - 1)}';
 }
 
+/// Mobile shown on screen: first two and last three digits only (98XXX XX887).
+String maskPhone(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  if (digits.length != 10) return phone;
+  return '${digits.substring(0, 2)}XXX XX${digits.substring(7)}';
+}
+
 String maskAadhaar(String value) {
   final digits = value.replaceAll(RegExp(r'\D'), '');
   if (digits.length < 4) return digits;
   return 'XXXX XXXX ${digits.substring(digits.length - 4)}';
+}
+
+/// Two letters for an avatar ("Rohit Sharma" gives "RS"). Safe for empty or odd names.
+String initialsOf(String name, {String fallback = 'C'}) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
+  if (parts.isEmpty) return fallback;
+  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+  return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }

@@ -76,7 +76,20 @@ class _ReviewPageState extends State<ReviewPage> {
     return widget.total.toDouble();
   }
 
+  /// Stops a second tap from starting a second checkout while the first one is on its way.
+  var _payStarted = false;
+
   Future<void> _pay() async {
+    if (paying || _payStarted) return;
+    _payStarted = true;
+    try {
+      await _startPay();
+    } finally {
+      _payStarted = false;
+    }
+  }
+
+  Future<void> _startPay() async {
     final ok = await ensureProfileForBooking(context);
     if (!ok || !mounted) return;
     if (quote == null) {
